@@ -2,7 +2,9 @@
 
 import { db } from "@/lib/db"
 import { pieces, videos, submissions } from "@/lib/db/schema"
-import { desc } from "drizzle-orm"
+import { desc, eq, and, inArray } from "drizzle-orm"
+import { del } from "@vercel/blob"
+import { randomUUID } from "crypto"
 import { PIECES, VIDEOS, type Piece, type Video } from "@/lib/pieces-data"
 
 // ---- Public reads (published content) ----
@@ -75,21 +77,87 @@ export async function createSubmission(input: SubmissionInput) {
   if (input.kind === "video" && !input.videoUrl?.trim()) throw new Error("Укажите ссылку на видео")
   if (input.kind === "photo" && !imageUrl) throw new Error("Загрузите изображение")
 
-  await db.insert(submissions).values({
-    kind: input.kind,
-    title,
-    artist: input.artist?.trim() || null,
-    crew: input.crew?.trim() || null,
-    year: year != null && !Number.isNaN(year) ? year : null,
-    type: input.type || null,
-    location: input.location?.trim() || null,
-    note: input.note?.trim() || null,
-    contact: input.contact?.trim() || null,
-    videoUrl: input.videoUrl?.trim() || null,
-    imageUrl,
-    meta: input.meta || null,
-    status: "pending",
-  })
+  // Secret token lets the anonymous uploader withdraw their own submission later.
+  const deleteToken = randomUUID()
 
+  const [row] = await db
+    .insert(submissions)
+    .values({
+      kind: input.kind,
+      title,
+      artist: input.artist?.trim() || null,
+      crew: input.crew?.trim() || null,
+      year: year != null && !Number.isNaN(year) ? year : null,
+      type: input.type || null,
+      location: input.location?.trim() || null,
+      note: input.note?.trim() || null,
+      contact: input.contact?.trim() || null,
+      videoUrl: input.videoUrl?.trim() || null,
+      imageUrl,
+      meta: input.meta || null,
+      deleteToken,
+      status: "pending",
+    })
+    .returning({ id: submissions.id })
+
+  return { ok: true, id: row.id, token: deleteToken }
+}
+
+// ---- Fetch the current visitor's own submissions (by id + secret token) ----
+// The client stores {id, token} pairs in localStorage; we verify both so nobody
+// can read someone else's submission just by guessing an id.
+export type MySubmission = {
+  id: number
+  kind: string
+  title: string
+  status: string
+  imageUrl: string | null
+  videoUrl: string | null
+  createdAt: string
+}
+
+export async function getMySubmissions(
+  refs: { id: number; token: string }[],
+): Promise<MySubmission[]> {
+  if (!refs || refs.length === 0) return []
+  const ids = refs.map((r) => r.id)
+  const rows = await db
+    .select()
+    .from(submissions)
+    .where(inArray(submissions.id, ids))
+    .orderBy(desc(submissions.createdAt))
+
+  const tokenById = new Map(refs.map((r) => [r.id, r.token]))
+  return rows
+    .filter((r) => r.deleteToken && tokenById.get(r.id) === r.deleteToken)
+    .map((r) => ({
+      id: r.id,
+      kind: r.kind,
+      title: r.title,
+      status: r.status,
+      imageUrl: r.imageUrl,
+      videoUrl: r.videoUrl,
+      createdAt: r.createdAt.toISOString(),
+    }))
+}
+
+// ---- Withdraw (delete) a submission the visitor uploaded, verified by token ----
+export async function withdrawSubmission(id: number, token: string) {
+  const [row] = await db.select().from(submissions).where(eq(submissions.id, id))
+  if (!row || row.deleteToken !== token) throw new Error("Нельзя удалить эту заявку")
+
+  // Best-effort cleanup of the stored blob.
+  if (row.imageUrl) {
+    const match = row.imageUrl.match(/pathname=([^&]+)/)
+    if (match) {
+      try {
+        await del(decodeURIComponent(match[1]))
+      } catch {
+        // ignore blob cleanup errors
+      }
+    }
+  }
+
+  await db.delete(submissions).where(and(eq(submissions.id, id), eq(submissions.deleteToken, token)))
   return { ok: true }
 }

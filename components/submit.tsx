@@ -2,14 +2,35 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { SectionTitle } from "./gallery"
-import { Upload, Link as LinkIcon, ImagePlus, Video as VideoIcon } from "lucide-react"
-import { createSubmission } from "@/app/actions/public"
+import { Upload, Link as LinkIcon, ImagePlus, Video as VideoIcon, Trash2, CheckCircle2, X } from "lucide-react"
+import {
+  createSubmission,
+  getMySubmissions,
+  withdrawSubmission,
+  type MySubmission,
+} from "@/app/actions/public"
 import { upload } from "@vercel/blob/client"
 import exifr from "exifr"
 
 const MONO = { fontFamily: "'Courier New', monospace" }
+const STORAGE_KEY = "gorky-my-submissions"
+
+type Ref = { id: number; token: string }
+
+function readRefs(): Ref[] {
+  if (typeof window === "undefined") return []
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]")
+  } catch {
+    return []
+  }
+}
+
+function writeRefs(refs: Ref[]) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(refs))
+}
 
 export function Submit() {
   const [mode, setMode] = useState<"photo" | "video">("photo")
@@ -17,11 +38,56 @@ export function Submit() {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
+  const [mine, setMine] = useState<MySubmission[]>([])
+
+  const refreshMine = useCallback(async () => {
+    const refs = readRefs()
+    if (refs.length === 0) {
+      setMine([])
+      return
+    }
+    try {
+      const rows = await getMySubmissions(refs)
+      setMine(rows)
+      // Drop refs that no longer exist server-side (e.g. removed by admin).
+      const alive = new Set(rows.map((r) => r.id))
+      const pruned = refs.filter((r) => alive.has(r.id))
+      if (pruned.length !== refs.length) writeRefs(pruned)
+    } catch {
+      // ignore
+    }
+  }, [])
+
+  useEffect(() => {
+    refreshMine()
+  }, [refreshMine])
+
+  useEffect(() => {
+    if (!toast) return
+    const t = setTimeout(() => setToast(null), 4000)
+    return () => clearTimeout(t)
+  }, [toast])
 
   function onDrop(e: React.DragEvent) {
     e.preventDefault()
     const dropped = Array.from(e.dataTransfer.files)
     setFiles((p) => [...p, ...dropped])
+  }
+
+  async function handleWithdraw(id: number) {
+    const refs = readRefs()
+    const ref = refs.find((r) => r.id === id)
+    if (!ref) return
+    if (!confirm("Отозвать эту работу? Её удалят из очереди на модерацию.")) return
+    try {
+      await withdrawSubmission(id, ref.token)
+      writeRefs(refs.filter((r) => r.id !== id))
+      setMine((prev) => prev.filter((r) => r.id !== id))
+      setToast("Работа отозвана")
+    } catch {
+      setToast("Не удалось отозвать работу")
+    }
   }
 
   async function extractMeta(file: File): Promise<string> {
@@ -73,7 +139,7 @@ export function Submit() {
         blobPathname = blob.pathname
       }
 
-      await createSubmission({
+      const res = await createSubmission({
         kind: mode,
         title: (formData.get("title") as string) || "",
         artist: (formData.get("artist") as string) || undefined,
@@ -87,7 +153,13 @@ export function Submit() {
         blobPathname,
         meta,
       })
+      // Remember this submission on this device so the visitor can track/withdraw it.
+      if (res?.id && res?.token) {
+        writeRefs([{ id: res.id, token: res.token }, ...readRefs()])
+        await refreshMine()
+      }
       setMsg("Отправлено на модерацию. Спасибо!")
+      setToast("Фотография отправлена на модерацию")
       setFiles([])
       ;(document.getElementById("submit-form") as HTMLFormElement | null)?.reset()
     } catch (e) {
@@ -241,8 +313,87 @@ export function Submit() {
             )}
           </div>
         </form>
+
+        {mine.length > 0 && (
+          <div className="mt-16 border-t border-white/10 pt-10">
+            <div className="mb-4 tracking-widest text-white/40" style={{ ...MONO, fontSize: 11 }}>
+              МОИ ЗАГРУЗКИ · {mine.length}
+            </div>
+            <p className="mb-6 max-w-2xl text-white/40" style={{ ...MONO, fontSize: 11 }}>
+              Список сохраняется на этом устройстве. Вы можете отозвать свою работу, пока она не опубликована.
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {mine.map((s) => (
+                <div key={s.id} className="flex gap-3 border border-white/10 bg-black p-3">
+                  <div className="h-20 w-20 shrink-0 overflow-hidden border border-white/10 bg-zinc-900">
+                    {s.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={s.imageUrl || "/placeholder.svg"}
+                        alt={s.title}
+                        crossOrigin="anonymous"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div
+                        className="flex h-full items-center justify-center text-white/30"
+                        style={{ ...MONO, fontSize: 10 }}
+                      >
+                        ВИДЕО
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex min-w-0 flex-1 flex-col justify-between">
+                    <div>
+                      <div className="truncate text-white" style={{ ...MONO, fontSize: 13 }}>
+                        {s.title}
+                      </div>
+                      <StatusBadge status={s.status} />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleWithdraw(s.id)}
+                      className="mt-2 flex items-center gap-1 self-start text-red-400 hover:text-red-300"
+                      style={{ ...MONO, fontSize: 11 }}
+                    >
+                      <Trash2 className="h-3 w-3" /> отозвать
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
+
+      {toast && (
+        <div
+          className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 border border-lime-400 bg-black px-5 py-3 text-lime-400 shadow-lg"
+          style={{ ...MONO, fontSize: 13 }}
+          role="status"
+        >
+          <CheckCircle2 className="h-4 w-4" />
+          {toast}
+          <button onClick={() => setToast(null)} className="ml-2 text-white/40 hover:text-white" aria-label="Закрыть">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
     </section>
+  )
+}
+
+function StatusBadge({ status }: { status: string }) {
+  const map: Record<string, { label: string; cls: string }> = {
+    pending: { label: "на модерации", cls: "border-yellow-500/40 bg-yellow-500/10 text-yellow-400" },
+    approved: { label: "опубликовано", cls: "border-lime-400/40 bg-lime-400/10 text-lime-400" },
+    rejected: { label: "отклонено", cls: "border-red-500/40 bg-red-500/10 text-red-400" },
+  }
+  const s = map[status] ?? map.pending
+  return (
+    <span className={`mt-1 inline-block border px-2 py-0.5 ${s.cls}`} style={{ ...MONO, fontSize: 10 }}>
+      {s.label}
+    </span>
   )
 }
 

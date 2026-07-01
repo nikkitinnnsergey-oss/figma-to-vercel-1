@@ -79,6 +79,7 @@ export const submissions = pgTable("submissions", {
   videoUrl: text("video_url"),
   contact: text("contact"),
   meta: text("meta"),
+  deleteToken: text("delete_token"),
   status: text("status").notNull().default("pending"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   reviewedAt: timestamp("reviewed_at"),
