@@ -15,6 +15,11 @@ export const auth = betterAuth({
     autoSignIn: true,
   },
   trustedOrigins: [
+    "http://localhost:3000",
+    // v0 preview iframe domains
+    "https://*.vusercontent.net",
+    "https://*.v0.dev",
+    "https://*.vercel.app",
     ...(process.env.V0_RUNTIME_URL ? [process.env.V0_RUNTIME_URL] : []),
     ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
     ...(process.env.VERCEL_PROJECT_PRODUCTION_URL ? [`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`] : []),
