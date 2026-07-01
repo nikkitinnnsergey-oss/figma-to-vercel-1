@@ -1,13 +1,14 @@
 "use client"
 
 import { useState } from "react"
-import { VIDEOS } from "@/lib/pieces-data"
+import { VIDEOS, type Video } from "@/lib/pieces-data"
 import { SectionTitle } from "@/components/gallery"
 import { Play } from "lucide-react"
 
-export function Videos() {
-  const [filter, setFilter] = useState<"all" | "youtube" | "vimeo">("all")
-  const list = VIDEOS.filter((v) => filter === "all" || v.platform === filter)
+export function Videos({ items = VIDEOS }: { items?: Video[] }) {
+  const [filter, setFilter] = useState<"all" | "youtube" | "vimeo" | "cloud" | "link">("all")
+  const list = items.filter((v) => filter === "all" || v.platform === filter)
+  const platforms = Array.from(new Set(items.map((v) => v.platform)))
 
   return (
     <section id="videos" className="border-b border-lime-400/20 bg-black">
@@ -15,10 +16,10 @@ export function Videos() {
         <SectionTitle eyebrow="04 / motion" title="Видео" />
 
         <div className="mt-8 flex gap-2">
-          {(["all", "youtube", "vimeo"] as const).map((f) => (
+          {(["all", ...platforms] as const).map((f) => (
             <button
               key={f}
-              onClick={() => setFilter(f)}
+              onClick={() => setFilter(f as typeof filter)}
               className={`border px-3 py-1.5 tracking-widest transition ${
                 filter === f
                   ? "border-fuchsia-500 bg-fuchsia-500 text-black"

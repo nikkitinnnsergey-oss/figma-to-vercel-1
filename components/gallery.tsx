@@ -6,22 +6,22 @@ import { PIECES, TYPES, MONO, IMPACT, type Piece } from "@/lib/pieces-data"
 
 type Sort = "year-desc" | "year-asc" | "artist" | "crew"
 
-export function Gallery() {
+export function Gallery({ items = PIECES }: { items?: Piece[] }) {
   const [artist, setArtist] = useState<string>("all")
   const [crew, setCrew] = useState<string>("all")
   const [year, setYear] = useState<string>("all")
   const [type, setType] = useState<string>("all")
   const [sort, setSort] = useState<Sort>("year-desc")
 
-  const artists = useMemo(() => ["all", ...Array.from(new Set(PIECES.map((p) => p.artist)))], [])
-  const crews = useMemo(() => ["all", ...Array.from(new Set(PIECES.map((p) => p.crew)))], [])
+  const artists = useMemo(() => ["all", ...Array.from(new Set(items.map((p) => p.artist)))], [items])
+  const crews = useMemo(() => ["all", ...Array.from(new Set(items.map((p) => p.crew)))], [items])
   const years = useMemo(
-    () => ["all", ...Array.from(new Set(PIECES.map((p) => String(p.year)))).sort((a, b) => +b - +a)],
-    [],
+    () => ["all", ...Array.from(new Set(items.map((p) => String(p.year)))).sort((a, b) => +b - +a)],
+    [items],
   )
 
   const filtered = useMemo(() => {
-    const out = PIECES.filter(
+    const out = items.filter(
       (p) =>
         (artist === "all" || p.artist === artist) &&
         (crew === "all" || p.crew === crew) &&
@@ -34,7 +34,7 @@ export function Gallery() {
       if (sort === "artist") return a.artist.localeCompare(b.artist)
       return a.crew.localeCompare(b.crew)
     })
-  }, [artist, crew, year, type, sort])
+  }, [items, artist, crew, year, type, sort])
 
   return (
     <section id="gallery" className="border-b border-lime-400/20 bg-zinc-950">

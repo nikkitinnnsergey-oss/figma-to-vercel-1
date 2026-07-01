@@ -5,13 +5,16 @@ import type React from "react"
 import { useState } from "react"
 import { SectionTitle } from "./gallery"
 import { Upload, Link as LinkIcon, ImagePlus, Video as VideoIcon } from "lucide-react"
+import { createSubmission } from "@/app/actions/public"
 
 const MONO = { fontFamily: "'Courier New', monospace" }
 
 export function Submit() {
   const [mode, setMode] = useState<"photo" | "video">("photo")
   const [files, setFiles] = useState<File[]>([])
-  const [sent, setSent] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
   function onDrop(e: React.DragEvent) {
     e.preventDefault()
@@ -19,10 +22,22 @@ export function Submit() {
     setFiles((p) => [...p, ...dropped])
   }
 
-  function onSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    setSent(true)
-    setTimeout(() => setSent(false), 4000)
+  async function action(formData: FormData) {
+    setBusy(true)
+    setMsg(null)
+    setError(null)
+    formData.set("kind", mode)
+    if (files[0]) formData.set("file", files[0])
+    try {
+      await createSubmission(formData)
+      setMsg("Отправлено на модерацию. Спасибо!")
+      setFiles([])
+      ;(document.getElementById("submit-form") as HTMLFormElement | null)?.reset()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Ошибка отправки")
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -30,12 +45,13 @@ export function Submit() {
       <div className="mx-auto max-w-7xl px-6 py-20">
         <SectionTitle eyebrow="05 / contribute" title="Загрузить" />
         <p className="mt-4 max-w-2xl text-white/60" style={MONO}>
-          Снимали работу на направлении? Залейте фото/видео или приложите ссылку на YouTube / Vimeo — модерация и
+          Снимали работу на направлении? Залейте фото или приложите ссылку на YouTube / Vimeo / Яндекс.Диск — модерация и
           публикация в архиве.
         </p>
 
         <div className="mt-8 flex gap-2">
           <button
+            type="button"
             onClick={() => setMode("photo")}
             className={`flex items-center gap-2 border px-4 py-2 tracking-widest transition ${
               mode === "photo"
@@ -47,6 +63,7 @@ export function Submit() {
             <ImagePlus className="h-4 w-4" /> ФОТО
           </button>
           <button
+            type="button"
             onClick={() => setMode("video")}
             className={`flex items-center gap-2 border px-4 py-2 tracking-widest transition ${
               mode === "video"
@@ -59,7 +76,7 @@ export function Submit() {
           </button>
         </div>
 
-        <form onSubmit={onSubmit} className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <form id="submit-form" action={action} className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
           <div className="lg:col-span-2">
             {mode === "photo" ? (
               <label
@@ -69,28 +86,28 @@ export function Submit() {
               >
                 <Upload className="h-10 w-10 text-lime-400" />
                 <div className="mt-4 text-white" style={{ fontFamily: "'Impact', sans-serif", fontSize: 28 }}>
-                  ПЕРЕТАЩИТЕ ФАЙЛЫ
+                  ПЕРЕТАЩИТЕ ФАЙЛ
                 </div>
                 <div className="mt-1 text-white/40" style={{ ...MONO, fontSize: 12 }}>
                   jpg · png · webp · до 20мб
                 </div>
                 <input
                   type="file"
-                  multiple
                   accept="image/*"
                   className="hidden"
                   onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
                 />
                 {files.length > 0 && (
                   <div className="mt-4 text-lime-400" style={{ ...MONO, fontSize: 12 }}>
-                    выбрано: {files.length}
+                    выбрано: {files[0].name}
                   </div>
                 )}
               </label>
             ) : (
               <div className="space-y-3">
-                <Field label="Ссылка YouTube / Vimeo" icon={<LinkIcon className="h-3 w-3" />}>
+                <Field label="Ссылка YouTube / Vimeo / Яндекс.Диск" icon={<LinkIcon className="h-3 w-3" />}>
                   <input
+                    name="videoUrl"
                     required
                     type="url"
                     placeholder="https://youtube.com/..."
@@ -98,61 +115,73 @@ export function Submit() {
                     style={{ ...MONO, fontSize: 13 }}
                   />
                 </Field>
-                <label className="flex cursor-pointer items-center justify-center gap-3 border-2 border-dashed border-white/20 bg-black p-6 transition hover:border-fuchsia-500">
-                  <Upload className="h-5 w-5 text-fuchsia-500" />
-                  <span className="text-white/70" style={{ ...MONO, fontSize: 12 }}>
-                    или загрузить файл mp4 / mov
-                  </span>
-                  <input type="file" accept="video/*" className="hidden" />
-                </label>
+                <p className="text-white/40" style={{ ...MONO, fontSize: 11 }}>
+                  Видео принимаются только ссылками на внешние ресурсы.
+                </p>
               </div>
             )}
           </div>
 
           <div className="space-y-3">
             <Field label="Название работы">
-              <Input placeholder="Burner Реутово" required />
+              <Input name="title" placeholder="Burner Реутово" required />
             </Field>
             <Field label="Художник / тег">
-              <Input placeholder="ZEKS" required />
+              <Input name="artist" placeholder="ZEKS" />
             </Field>
             <Field label="Команда">
-              <Input placeholder="GRK" />
+              <Input name="crew" placeholder="GRK" />
             </Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Год">
-                <Input placeholder="2025" type="number" />
+                <Input name="year" placeholder="2025" type="number" />
               </Field>
               <Field label="Тип">
                 <select
+                  name="type"
                   className="w-full border border-white/20 bg-black px-3 py-2 text-white focus:border-lime-400 focus:outline-none"
                   style={{ ...MONO, fontSize: 13 }}
                 >
-                  <option>piece</option>
-                  <option>burner</option>
-                  <option>wholecar</option>
-                  <option>throw-up</option>
-                  <option>tag</option>
+                  <option value="train">train</option>
+                  <option value="wall">wall</option>
+                  <option value="wholecar">wholecar</option>
+                  <option value="throwup">throw-up</option>
+                  <option value="tag">tag</option>
                 </select>
               </Field>
             </div>
             <Field label="Локация">
-              <Input placeholder="ст. Реутово" />
+              <Input name="location" placeholder="ст. Реутово" />
+            </Field>
+            <Field label="Контакт (необязательно)">
+              <Input name="contact" placeholder="telegram / email" />
             </Field>
             <Field label="Комментарий">
               <textarea
-                rows={3}
+                name="note"
+                rows={2}
                 className="w-full border border-white/20 bg-black px-3 py-2 text-white focus:border-lime-400 focus:outline-none"
                 style={{ ...MONO, fontSize: 13 }}
               />
             </Field>
             <button
               type="submit"
-              className="w-full bg-lime-400 px-6 py-3 text-black transition hover:bg-lime-300"
+              disabled={busy}
+              className="w-full bg-lime-400 px-6 py-3 text-black transition hover:bg-lime-300 disabled:opacity-50"
               style={{ ...MONO, letterSpacing: "0.2em" }}
             >
-              {sent ? "✓ ОТПРАВЛЕНО" : "ОТПРАВИТЬ НА МОДЕРАЦИЮ"}
+              {busy ? "ОТПРАВКА..." : "ОТПРАВИТЬ НА МОДЕРАЦИЮ"}
             </button>
+            {msg && (
+              <p className="border border-lime-400/40 bg-lime-400/10 px-3 py-2 text-lime-400" style={{ ...MONO, fontSize: 12 }}>
+                {msg}
+              </p>
+            )}
+            {error && (
+              <p className="border border-red-500/40 bg-red-500/10 px-3 py-2 text-red-400" style={{ ...MONO, fontSize: 12 }}>
+                {error}
+              </p>
+            )}
           </div>
         </form>
       </div>

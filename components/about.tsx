@@ -111,6 +111,9 @@ export function Footer() {
           <a href="#" className="hover:text-lime-400">
             VK
           </a>
+          <a href="/admin" className="text-white/20 hover:text-lime-400">
+            ADMIN
+          </a>
         </div>
       </div>
     </footer>

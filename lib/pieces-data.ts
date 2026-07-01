@@ -31,7 +31,7 @@ export type Video = {
   title: string
   author: string
   year: number
-  platform: "youtube" | "vimeo"
+  platform: string
   url: string
   thumbnail: string
 }

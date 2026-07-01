@@ -4,13 +4,17 @@ import { Gallery } from "@/components/gallery"
 import { Artists } from "@/components/artists"
 import { Submit } from "@/components/submit"
 import { About, Footer } from "@/components/about"
+import { getGalleryItems } from "@/app/actions/public"
 
-export default function HomePage() {
+export const dynamic = "force-dynamic"
+
+export default async function HomePage() {
+  const items = await getGalleryItems()
   return (
     <div className="min-h-screen bg-black text-white">
       <Header />
       <Hero />
-      <Gallery />
+      <Gallery items={items} />
       <Artists />
       <Submit />
       <About />
