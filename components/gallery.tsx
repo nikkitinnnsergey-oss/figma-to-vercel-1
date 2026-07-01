@@ -1,7 +1,120 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useMemo, useState } from "react"
+import { Filter } from "lucide-react"
 import { PIECES, TYPES, MONO, IMPACT, type Piece } from "@/lib/pieces-data"
+
+type Sort = "year-desc" | "year-asc" | "artist" | "crew"
+
+export function Gallery() {
+  const [artist, setArtist] = useState<string>("all")
+  const [crew, setCrew] = useState<string>("all")
+  const [year, setYear] = useState<string>("all")
+  const [type, setType] = useState<string>("all")
+  const [sort, setSort] = useState<Sort>("year-desc")
+
+  const artists = useMemo(() => ["all", ...Array.from(new Set(PIECES.map((p) => p.artist)))], [])
+  const crews = useMemo(() => ["all", ...Array.from(new Set(PIECES.map((p) => p.crew)))], [])
+  const years = useMemo(
+    () => ["all", ...Array.from(new Set(PIECES.map((p) => String(p.year)))).sort((a, b) => +b - +a)],
+    [],
+  )
+
+  const filtered = useMemo(() => {
+    const out = PIECES.filter(
+      (p) =>
+        (artist === "all" || p.artist === artist) &&
+        (crew === "all" || p.crew === crew) &&
+        (year === "all" || String(p.year) === year) &&
+        (type === "all" || p.type === type),
+    )
+    return out.sort((a, b) => {
+      if (sort === "year-desc") return b.year - a.year
+      if (sort === "year-asc") return a.year - b.year
+      if (sort === "artist") return a.artist.localeCompare(b.artist)
+      return a.crew.localeCompare(b.crew)
+    })
+  }, [artist, crew, year, type, sort])
+
+  return (
+    <section id="gallery" className="border-b border-lime-400/20 bg-zinc-950">
+      <div className="mx-auto max-w-7xl px-6 py-20">
+        <div className="mb-20 grid grid-cols-2 gap-6 md:grid-cols-4">
+          {[
+            { k: "240+", v: "работ в архиве" },
+            { k: "36", v: "художников" },
+            { k: "8", v: "команд" },
+            { k: "25", v: "лет хроники" },
+          ].map((s) => (
+            <div key={s.v} className="border-l-2 border-lime-400 pl-4">
+              <div className="text-white" style={{ ...IMPACT, fontSize: 42, lineHeight: 1 }}>
+                {s.k}
+              </div>
+              <div className="mt-1 tracking-wider text-white/50" style={{ ...MONO, fontSize: 11 }}>
+                {s.v}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <SectionTitle eyebrow="01 / архив" title="Галерея" />
+
+        <div className="mt-10 flex flex-wrap gap-2">
+          {TYPES.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setType(t.id)}
+              className={`border px-3 py-1.5 tracking-widest transition ${
+                type === t.id
+                  ? "border-lime-400 bg-lime-400 text-black"
+                  : "border-white/20 text-white/70 hover:border-lime-400 hover:text-lime-400"
+              }`}
+              style={{ ...MONO, fontSize: 11 }}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+          <FilterSelect icon label="Год" value={year} onChange={setYear} options={years} />
+          <FilterSelect label="Художник" value={artist} onChange={setArtist} options={artists} />
+          <FilterSelect label="Команда" value={crew} onChange={setCrew} options={crews} />
+          <FilterSelect
+            label="Сортировка"
+            value={sort}
+            onChange={(v) => setSort(v as Sort)}
+            options={["year-desc", "year-asc", "artist", "crew"]}
+            display={{
+              "year-desc": "новые → старые",
+              "year-asc": "старые → новые",
+              artist: "по художнику",
+              crew: "по команде",
+            }}
+          />
+        </div>
+
+        <div className="mt-4 text-white/40" style={{ ...MONO, fontSize: 12 }}>
+          найдено: {filtered.length}
+        </div>
+
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((p) => (
+            <PieceCard key={p.id} piece={p} />
+          ))}
+        </div>
+        {filtered.length === 0 && (
+          <div
+            className="mt-10 border border-dashed border-white/20 p-10 text-center text-white/40"
+            style={MONO}
+          >
+            {"// ничего не найдено"}
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
 
 function PieceCard({ piece }: { piece: Piece }) {
   return (
@@ -13,11 +126,14 @@ function PieceCard({ piece }: { piece: Piece }) {
           crossOrigin="anonymous"
           className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
         />
-        <div className="absolute left-0 top-0 bg-lime-400 px-2 py-1 text-black" style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em" }}>
+        <div
+          className="absolute left-0 top-0 bg-lime-400 px-2 py-1 text-black"
+          style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em" }}
+        >
           {piece.year}
         </div>
         <div
-          className="absolute right-0 top-0 bg-black/80 px-2 py-1 text-fuchsia-400 uppercase tracking-widest"
+          className="absolute right-0 top-0 bg-black/80 px-2 py-1 uppercase tracking-widest text-fuchsia-400"
           style={{ ...MONO, fontSize: 10 }}
         >
           {piece.type}
@@ -40,110 +156,62 @@ function PieceCard({ piece }: { piece: Piece }) {
   )
 }
 
-export function Gallery() {
-  const [type, setType] = useState("all")
-  const [year, setYear] = useState("all")
-  const [crew, setCrew] = useState("all")
-
-  const crews = useMemo(() => ["all", ...Array.from(new Set(PIECES.map((p) => p.crew)))], [])
-  const years = useMemo(
-    () => ["all", ...Array.from(new Set(PIECES.map((p) => String(p.year)))).sort((a, b) => +b - +a)],
-    [],
-  )
-
-  const filtered = useMemo(
-    () =>
-      PIECES.filter(
-        (p) =>
-          (type === "all" || p.type === type) &&
-          (year === "all" || String(p.year) === year) &&
-          (crew === "all" || p.crew === crew),
-      ).sort((a, b) => b.year - a.year),
-    [type, year, crew],
-  )
-
+function FilterSelect({
+  label,
+  value,
+  onChange,
+  options,
+  display,
+  icon,
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+  options: string[]
+  display?: Record<string, string>
+  icon?: boolean
+}) {
   return (
-    <section className="border-b border-lime-400/20 bg-zinc-950">
-      <div className="mx-auto max-w-7xl px-6 py-20">
-        <div className="mb-16 grid grid-cols-2 gap-6 md:grid-cols-4">
-          {[
-            { k: "240+", v: "работ в архиве" },
-            { k: "36", v: "художников" },
-            { k: "8", v: "команд" },
-            { k: "25", v: "лет хроники" },
-          ].map((s) => (
-            <div key={s.v} className="border-l-2 border-lime-400 pl-4">
-              <div className="text-white" style={{ ...IMPACT, fontSize: 42, lineHeight: 1 }}>
-                {s.k}
-              </div>
-              <div className="mt-1 text-white/50 tracking-wider" style={{ ...MONO, fontSize: 11 }}>
-                {s.v}
-              </div>
-            </div>
-          ))}
-        </div>
+    <label className="flex flex-col gap-1">
+      <span className="flex items-center gap-1 tracking-widest text-white/40" style={{ ...MONO, fontSize: 10 }}>
+        {icon && <Filter className="h-3 w-3" />} {label.toUpperCase()}
+      </span>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="appearance-none border border-white/20 bg-black px-3 py-2 text-white focus:border-lime-400 focus:outline-none"
+        style={{ ...MONO, fontSize: 13 }}
+      >
+        {options.map((o) => (
+          <option key={o} value={o} className="bg-black">
+            {o === "all" ? "— все —" : (display?.[o] ?? o)}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
 
-        <div className="border-b border-white/10 pb-4 mb-10">
-          <div className="text-lime-400 tracking-[0.4em]" style={{ ...MONO, fontSize: 11 }}>
-            01 / АРХИВ
-          </div>
-          <h2 className="mt-2 text-white" style={{ ...IMPACT, fontSize: "clamp(40px,6vw,72px)", lineHeight: 1, textTransform: "uppercase" }}>
-            Галерея
-          </h2>
+export function SectionTitle({ eyebrow, title }: { eyebrow: string; title: string }) {
+  return (
+    <div className="flex items-end justify-between border-b border-white/10 pb-4">
+      <div>
+        <div className="uppercase tracking-[0.4em] text-lime-400" style={{ ...MONO, fontSize: 11 }}>
+          {eyebrow}
         </div>
-
-        <div className="flex flex-wrap gap-2 mb-6">
-          {TYPES.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setType(t.id)}
-              className={`border px-3 py-1.5 tracking-widest transition ${
-                type === t.id
-                  ? "border-lime-400 bg-lime-400 text-black"
-                  : "border-white/20 text-white/70 hover:border-lime-400 hover:text-lime-400"
-              }`}
-              style={{ ...MONO, fontSize: 11 }}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 mb-6">
-          {[
-            { label: "Год", value: year, set: setYear, options: years },
-            { label: "Команда", value: crew, set: setCrew, options: crews },
-          ].map(({ label, value, set, options }) => (
-            <label key={label} className="flex flex-col gap-1">
-              <span className="text-white/40 tracking-widest" style={{ ...MONO, fontSize: 10 }}>
-                {label.toUpperCase()}
-              </span>
-              <select
-                value={value}
-                onChange={(e) => set(e.target.value)}
-                className="appearance-none border border-white/20 bg-black px-3 py-2 text-white focus:border-lime-400 focus:outline-none"
-                style={{ ...MONO, fontSize: 13 }}
-              >
-                {options.map((o) => (
-                  <option key={o} value={o} className="bg-black">
-                    {o === "all" ? "— все —" : o}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
-        </div>
-
-        <div className="mb-4 text-white/40" style={{ ...MONO, fontSize: 12 }}>
-          найдено: {filtered.length}
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((p) => (
-            <PieceCard key={p.id} piece={p} />
-          ))}
-        </div>
+        <h2
+          className="mt-2 text-white"
+          style={{
+            ...IMPACT,
+            fontSize: "clamp(40px, 6vw, 72px)",
+            lineHeight: 1,
+            textTransform: "uppercase",
+            letterSpacing: "-0.01em",
+          }}
+        >
+          {title}
+        </h2>
       </div>
-    </section>
+    </div>
   )
 }
