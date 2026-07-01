@@ -62,6 +62,7 @@ export const pieces = pgTable("pieces", {
   location: text("location"),
   imageUrl: text("image_url").notNull(),
   note: text("note"),
+  meta: text("meta"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 })
 

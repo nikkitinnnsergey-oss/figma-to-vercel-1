@@ -63,7 +63,38 @@ function formatExposure(t?: number | null) {
   if (!t) return null
   return t >= 1 ? `${t}s` : `1/${Math.round(1 / t)}s`
 }
-type Piece = { id: number; title: string; artist: string; year: number | null; imageUrl: string; type: string }
+
+// Adapts a published piece into the Sub shape the Lightbox expects.
+function pieceToSub(p: Piece): Sub {
+  return {
+    id: p.id,
+    kind: "photo",
+    title: p.title,
+    artist: p.artist,
+    crew: p.crew ?? null,
+    year: p.year,
+    type: p.type,
+    location: p.location ?? null,
+    note: p.note ?? null,
+    imageUrl: p.imageUrl,
+    videoUrl: null,
+    contact: null,
+    meta: p.meta ?? null,
+    status: "approved",
+  }
+}
+type Piece = {
+  id: number
+  title: string
+  artist: string
+  crew?: string | null
+  year: number | null
+  location?: string | null
+  note?: string | null
+  imageUrl: string
+  type: string
+  meta?: string | null
+}
 type Video = { id: number; title: string; author: string; platform: string; url: string }
 
 type Tab = "pending" | "add" | "content"
@@ -223,12 +254,27 @@ export function AdminDashboard({
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 {pieces.map((p) => (
                   <div key={p.id} className="group relative border border-white/10">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.imageUrl || "/placeholder.svg"} alt={p.title} crossOrigin="anonymous" className="aspect-square w-full object-cover" />
-                    <div className="p-2" style={{ ...MONO, fontSize: 11 }}>
-                      <div className="truncate text-white">{p.title}</div>
-                      <div className="truncate text-white/40">{p.artist}</div>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPreview(pieceToSub(p))}
+                      className="block w-full text-left"
+                      title="Открыть метаданные"
+                    >
+                      <div className="relative aspect-square w-full overflow-hidden bg-zinc-900">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={p.imageUrl || "/placeholder.svg"} alt={p.title} crossOrigin="anonymous" className="h-full w-full object-cover" />
+                        <span
+                          className="absolute inset-0 flex items-center justify-center bg-black/60 text-lime-400 opacity-0 transition group-hover:opacity-100"
+                          style={{ ...MONO, fontSize: 11 }}
+                        >
+                          ОТКРЫТЬ
+                        </span>
+                      </div>
+                      <div className="p-2" style={{ ...MONO, fontSize: 11 }}>
+                        <div className="truncate text-white">{p.title}</div>
+                        <div className="truncate text-white/40">{p.artist}</div>
+                      </div>
+                    </button>
                     <button
                       disabled={isPending}
                       onClick={() => run(() => deletePiece(p.id))}

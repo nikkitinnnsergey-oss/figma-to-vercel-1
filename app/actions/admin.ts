@@ -37,6 +37,7 @@ export async function approveSubmission(id: number) {
       location: sub.location,
       imageUrl: sub.imageUrl ?? "",
       note: sub.note,
+      meta: sub.meta,
     })
   }
 
