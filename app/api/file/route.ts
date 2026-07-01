@@ -6,6 +6,7 @@ import { get } from "@vercel/blob"
 export async function GET(request: NextRequest) {
   try {
     const pathname = request.nextUrl.searchParams.get("pathname")
+    const asDownload = request.nextUrl.searchParams.get("download") === "1"
     if (!pathname) {
       return NextResponse.json({ error: "Missing pathname" }, { status: 400 })
     }
@@ -29,13 +30,20 @@ export async function GET(request: NextRequest) {
       })
     }
 
-    return new NextResponse(result.stream, {
-      headers: {
-        "Content-Type": result.blob.contentType,
-        ETag: result.blob.etag,
-        "Cache-Control": "public, max-age=31536000, immutable",
-      },
-    })
+    const headers: Record<string, string> = {
+      "Content-Type": result.blob.contentType,
+      ETag: result.blob.etag,
+      "Cache-Control": "public, max-age=31536000, immutable",
+    }
+
+    if (asDownload) {
+      // Derive a clean, original-looking filename from the stored pathname.
+      const base = pathname.split("/").pop() || "file"
+      const filename = base.replace(/^\d+-/, "")
+      headers["Content-Disposition"] = `attachment; filename="${encodeURIComponent(filename)}"`
+    }
+
+    return new NextResponse(result.stream, { headers })
   } catch (error) {
     console.error("[v0] Error serving file:", error)
     return NextResponse.json({ error: "Failed to serve file" }, { status: 500 })

@@ -345,10 +345,8 @@ function Lightbox({ sub, onClose }: { sub: Sub; onClose: () => void }) {
             </p>
           )}
           <a
-            href={sub.imageUrl!}
+            href={`${sub.imageUrl}${sub.imageUrl!.includes("?") ? "&" : "?"}download=1`}
             download
-            target="_blank"
-            rel="noreferrer"
             className="mt-4 block bg-lime-400 px-4 py-2 text-center text-black hover:bg-lime-300"
             style={{ fontSize: 11 }}
           >
