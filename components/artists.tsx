@@ -1,7 +1,9 @@
 "use client"
 
 import { useMemo } from "react"
-import { PIECES, MONO, IMPACT } from "@/lib/pieces-data"
+import Link from "next/link"
+import { PIECES, CREWS_LIST, MONO, IMPACT } from "@/lib/pieces-data"
+import { SectionTitle } from "@/components/gallery"
 
 export function Artists() {
   const list = useMemo(() => {
@@ -19,24 +21,24 @@ export function Artists() {
   }, [])
 
   return (
-    <section className="border-b border-lime-400/20 bg-black">
+    <section id="artists" className="border-b border-lime-400/20 bg-black">
       <div className="mx-auto max-w-7xl px-6 py-20">
-        <div className="border-b border-white/10 pb-4 mb-10">
-          <div className="text-lime-400 tracking-[0.4em]" style={{ ...MONO, fontSize: 11 }}>
-            02 / WRITERS
-          </div>
-          <h2 className="mt-2 text-white" style={{ ...IMPACT, fontSize: "clamp(40px,6vw,72px)", lineHeight: 1, textTransform: "uppercase" }}>
-            Художники
-          </h2>
-        </div>
-        <div className="grid grid-cols-1 gap-px bg-white/10 sm:grid-cols-2 lg:grid-cols-3">
+        <SectionTitle eyebrow="02 / writers" title="Художники" />
+        <div className="mt-10 grid grid-cols-1 gap-px bg-white/10 sm:grid-cols-2 lg:grid-cols-3">
           {list.map(([name, info]) => {
             const min = Math.min(...info.years)
             const max = Math.max(...info.years)
             return (
-              <div key={name} className="group bg-black p-6 transition hover:bg-zinc-900 cursor-pointer">
+              <Link
+                key={name}
+                href={`/gallery?artist=${encodeURIComponent(name)}`}
+                className="group relative bg-black p-6 transition hover:bg-zinc-900"
+              >
                 <div className="flex items-baseline justify-between">
-                  <h3 className="text-white group-hover:text-lime-400 transition" style={{ ...IMPACT, fontSize: 40, letterSpacing: "0.02em" }}>
+                  <h3
+                    className="text-white transition group-hover:text-lime-400"
+                    style={{ ...IMPACT, fontSize: 40, letterSpacing: "0.02em" }}
+                  >
                     {name}
                   </h3>
                   <span className="text-fuchsia-500" style={MONO}>
@@ -55,11 +57,84 @@ export function Artists() {
                   </span>
                   <span>{min === max ? min : `${min}—${max}`}</span>
                 </div>
-              </div>
+              </Link>
             )
           })}
         </div>
+        <div className="mt-12 flex justify-center">
+          <Link
+            href="/artists"
+            className="inline-flex items-center gap-3 border border-lime-400/30 bg-transparent px-8 py-4 text-white transition hover:border-lime-400 hover:text-lime-400"
+            style={{ ...MONO, letterSpacing: "0.15em" }}
+          >
+            СМОТРЕТЬ ЕЩЁ
+          </Link>
+        </div>
       </div>
     </section>
+  )
+}
+
+export function Crews() {
+  const list = useMemo(() => {
+    const map = new Map<string, { count: number; artists: Set<string>; years: number[] }>()
+    CREWS_LIST.forEach((c) => {
+      if (!map.has(c.name)) map.set(c.name, { count: 0, artists: new Set<string>(), years: [] })
+    })
+    PIECES.forEach((p) => {
+      const e = map.get(p.crew) ?? { count: 0, artists: new Set<string>(), years: [] }
+      e.count++
+      e.artists.add(p.artist)
+      e.years.push(p.year)
+      map.set(p.crew, e)
+    })
+    return Array.from(map.entries()).sort((a, b) => b[1].count - a[1].count)
+  }, [])
+
+  return (
+    <section id="crews" className="border-b border-lime-400/20 bg-zinc-950">
+      <div className="mx-auto max-w-7xl px-6 py-20">
+        <SectionTitle eyebrow="03 / crews" title="Команды" />
+        <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
+          {list.map(([name, info]) => (
+            <div
+              key={name}
+              className="relative overflow-hidden border border-lime-400/30 bg-black p-8 transition hover:border-lime-400"
+            >
+              <div
+                className="pointer-events-none absolute -right-6 -top-6 text-lime-400/10"
+                style={{ ...IMPACT, fontSize: 200, lineHeight: 0.8 }}
+              >
+                {name}
+              </div>
+              <div className="relative">
+                <div className="text-lime-400" style={{ ...MONO, fontSize: 10, letterSpacing: "0.4em" }}>
+                  CREW
+                </div>
+                <h3 className="mt-2 text-white" style={{ ...IMPACT, fontSize: 64, lineHeight: 1 }}>
+                  {name}
+                </h3>
+                <dl className="mt-6 space-y-1 text-white/60" style={{ ...MONO, fontSize: 12 }}>
+                  <Row k="работ" v={info.count} />
+                  <Row k="райтеров" v={info.artists.size} />
+                  {info.years.length > 0 && (
+                    <Row k="период" v={`${Math.min(...info.years)} — ${Math.max(...info.years)}`} />
+                  )}
+                </dl>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function Row({ k, v }: { k: string; v: string | number }) {
+  return (
+    <div className="flex justify-between border-b border-white/10 pb-1">
+      <dt>{k}</dt>
+      <dd className="text-white">{v}</dd>
+    </div>
   )
 }

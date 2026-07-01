@@ -40,5 +40,16 @@ export const TYPES = [
   { id: "tag", label: "TAG" },
 ]
 
+export const CREWS_LIST = [
+  { name: "INTRO" },
+  { name: "AGRES" },
+  { name: "ABTX" },
+  { name: "SHADE" },
+  { name: "REBUS" },
+  { name: "KGM" },
+  { name: "CGS" },
+  { name: "AES" },
+]
+
 export const MONO = { fontFamily: "'Courier New', monospace" }
 export const IMPACT = { fontFamily: "'Impact', 'Arial Black', sans-serif" }
