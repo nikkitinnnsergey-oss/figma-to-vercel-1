@@ -26,6 +26,23 @@ export const PIECES: Piece[] = [
 
 export const HERO_IMAGES = ["/hero/train-1.png", "/hero/train-2.png", "/hero/train-3.png", "/hero/train-4.png"]
 
+export type Video = {
+  id: string
+  title: string
+  author: string
+  year: number
+  platform: "youtube" | "vimeo"
+  url: string
+  thumbnail: string
+}
+
+export const VIDEOS: Video[] = [
+  { id: "v1", title: "Ночной налёт на депо", author: "INTRO", year: 2021, platform: "youtube", url: "https://youtube.com", thumbnail: "/videos/video-1.png" },
+  { id: "v2", title: "Wholecar за 4 минуты", author: "REBUS", year: 2022, platform: "youtube", url: "https://youtube.com", thumbnail: "/videos/video-2.png" },
+  { id: "v3", title: "Bombing перегон", author: "AGRES", year: 2023, platform: "vimeo", url: "https://vimeo.com", thumbnail: "/videos/video-3.png" },
+  { id: "v4", title: "Хроники Горьковского", author: "ABTX", year: 2024, platform: "youtube", url: "https://youtube.com", thumbnail: "/videos/video-4.png" },
+]
+
 export const TYPES = [
   { id: "all", label: "ВСЁ" },
   { id: "piece", label: "PIECE" },
