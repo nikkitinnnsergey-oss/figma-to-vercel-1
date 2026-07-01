@@ -277,11 +277,36 @@ export function AdminDashboard({
 }
 
 function Lightbox({ sub, onClose }: { sub: Sub; onClose: () => void }) {
+  const [downloading, setDownloading] = useState(false)
+
   let meta: Meta = {}
   try {
     meta = sub.meta ? (JSON.parse(sub.meta) as Meta) : {}
   } catch {
     meta = {}
+  }
+
+  async function handleDownload() {
+    if (!sub.imageUrl) return
+    setDownloading(true)
+    try {
+      const url = `${sub.imageUrl}${sub.imageUrl.includes("?") ? "&" : "?"}download=1`
+      const res = await fetch(url)
+      if (!res.ok) throw new Error("fetch failed")
+      const blob = await res.blob()
+      const objectUrl = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = objectUrl
+      a.download = meta.fileName || sub.title || "original"
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(objectUrl)
+    } catch {
+      alert("Не удалось скачать файл. Попробуйте ещё раз.")
+    } finally {
+      setDownloading(false)
+    }
   }
 
   const rows: [string, string | null][] = [
@@ -344,14 +369,15 @@ function Lightbox({ sub, onClose }: { sub: Sub; onClose: () => void }) {
               EXIF-данные в этом файле отсутствуют (могли быть удалены при пересылке).
             </p>
           )}
-          <a
-            href={`${sub.imageUrl}${sub.imageUrl!.includes("?") ? "&" : "?"}download=1`}
-            download
-            className="mt-4 block bg-lime-400 px-4 py-2 text-center text-black hover:bg-lime-300"
+          <button
+            type="button"
+            onClick={handleDownload}
+            disabled={downloading}
+            className="mt-4 block w-full bg-lime-400 px-4 py-2 text-center text-black hover:bg-lime-300 disabled:opacity-50"
             style={{ fontSize: 11 }}
           >
-            СКАЧАТЬ ОРИГИНАЛ
-          </a>
+            {downloading ? "ЗАГРУЗКА…" : "СКАЧАТЬ ОРИГИНАЛ"}
+          </button>
         </div>
       </div>
     </div>
