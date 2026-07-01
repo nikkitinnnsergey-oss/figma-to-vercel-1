@@ -6,6 +6,8 @@ import { useState } from "react"
 import { SectionTitle } from "./gallery"
 import { Upload, Link as LinkIcon, ImagePlus, Video as VideoIcon } from "lucide-react"
 import { createSubmission } from "@/app/actions/public"
+import { upload } from "@vercel/blob/client"
+import exifr from "exifr"
 
 const MONO = { fontFamily: "'Courier New', monospace" }
 
@@ -22,14 +24,69 @@ export function Submit() {
     setFiles((p) => [...p, ...dropped])
   }
 
+  async function extractMeta(file: File): Promise<string> {
+    let exif: Record<string, unknown> = {}
+    try {
+      exif = (await exifr.parse(file, { tiff: true, exif: true, gps: true })) || {}
+    } catch {
+      exif = {}
+    }
+    const pick = (v: unknown) => (v instanceof Date ? v.toISOString() : (v ?? null))
+    return JSON.stringify({
+      fileName: file.name,
+      fileSize: file.size,
+      mimeType: file.type || null,
+      width: pick(exif.ExifImageWidth ?? exif.ImageWidth),
+      height: pick(exif.ExifImageHeight ?? exif.ImageHeight),
+      cameraMake: pick(exif.Make),
+      cameraModel: pick(exif.Model),
+      lens: pick(exif.LensModel),
+      dateTaken: pick(exif.DateTimeOriginal ?? exif.CreateDate ?? exif.ModifyDate),
+      iso: pick(exif.ISO),
+      fNumber: pick(exif.FNumber),
+      exposureTime: pick(exif.ExposureTime),
+      focalLength: pick(exif.FocalLength),
+      gpsLat: pick(exif.latitude),
+      gpsLng: pick(exif.longitude),
+    })
+  }
+
   async function action(formData: FormData) {
     setBusy(true)
     setMsg(null)
     setError(null)
-    formData.set("kind", mode)
-    if (files[0]) formData.set("file", files[0])
     try {
-      await createSubmission(formData)
+      let blobPathname: string | undefined
+      let meta: string | undefined
+
+      if (mode === "photo") {
+        const file = files[0]
+        if (!file) throw new Error("Загрузите изображение")
+        if (file.size > 20 * 1024 * 1024) throw new Error("Файл больше 20 МБ")
+        // Read EXIF in the browser from the original file (no compression).
+        meta = await extractMeta(file)
+        // Upload the original file straight to Blob, bypassing the server action body limit.
+        const blob = await upload(`submissions/${file.name}`, file, {
+          access: "private",
+          handleUploadUrl: "/api/upload",
+        })
+        blobPathname = blob.pathname
+      }
+
+      await createSubmission({
+        kind: mode,
+        title: (formData.get("title") as string) || "",
+        artist: (formData.get("artist") as string) || undefined,
+        crew: (formData.get("crew") as string) || undefined,
+        year: (formData.get("year") as string) || undefined,
+        type: (formData.get("type") as string) || undefined,
+        location: (formData.get("location") as string) || undefined,
+        note: (formData.get("note") as string) || undefined,
+        contact: (formData.get("contact") as string) || undefined,
+        videoUrl: (formData.get("videoUrl") as string) || undefined,
+        blobPathname,
+        meta,
+      })
       setMsg("Отправлено на модерацию. Спасибо!")
       setFiles([])
       ;(document.getElementById("submit-form") as HTMLFormElement | null)?.reset()

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
+import { upload } from "@vercel/blob/client"
 import { authClient } from "@/lib/auth-client"
 import {
   approveSubmission,
@@ -406,6 +407,18 @@ function AddPieceForm({ onDone }: { onDone: () => void }) {
     setBusy(true)
     setMsg(null)
     try {
+      // Upload the file straight to Blob from the browser (bypasses the
+      // Server Action 1MB body limit), then pass only its pathname along.
+      const file = formData.get("file") as File | null
+      formData.delete("file")
+      if (file && file.size > 0) {
+        if (file.size > 20 * 1024 * 1024) throw new Error("Файл больше 20 МБ")
+        const blob = await upload(`pieces/${file.name}`, file, {
+          access: "private",
+          handleUploadUrl: "/api/upload",
+        })
+        formData.set("blobPathname", blob.pathname)
+      }
       await addPiece(formData)
       setMsg("Работа добавлена")
       onDone()

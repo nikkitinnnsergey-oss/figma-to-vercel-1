@@ -5,7 +5,6 @@ import { pieces, videos, submissions } from "@/lib/db/schema"
 import { requireAdmin } from "@/lib/require-admin"
 import { desc, eq } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
-import { put } from "@vercel/blob"
 
 // ---- Submissions moderation ----
 export async function listSubmissions(status?: "pending" | "approved" | "rejected") {
@@ -74,14 +73,12 @@ export async function addPiece(formData: FormData) {
   const artist = (formData.get("artist") as string)?.trim()
   if (!title || !artist) throw new Error("Название и художник обязательны")
 
+  // File is uploaded from the browser directly to Blob (client upload); we
+  // only receive its pathname here, keeping the payload small.
   let imageUrl = (formData.get("imageUrl") as string)?.trim() || ""
-  const file = formData.get("file") as File | null
-  if (file && file.size > 0) {
-    const blob = await put(`pieces/${Date.now()}-${file.name}`, file, {
-      access: "private",
-      addRandomSuffix: true,
-    })
-    imageUrl = `/api/file?pathname=${encodeURIComponent(blob.pathname)}`
+  const blobPathname = (formData.get("blobPathname") as string)?.trim()
+  if (blobPathname) {
+    imageUrl = `/api/file?pathname=${encodeURIComponent(blobPathname)}`
   }
   if (!imageUrl) throw new Error("Нужно изображение (файл или ссылка)")
 

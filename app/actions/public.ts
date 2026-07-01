@@ -3,8 +3,6 @@
 import { db } from "@/lib/db"
 import { pieces, videos, submissions } from "@/lib/db/schema"
 import { desc } from "drizzle-orm"
-import { put } from "@vercel/blob"
-import exifr from "exifr"
 import { PIECES, VIDEOS, type Piece, type Video } from "@/lib/pieces-data"
 
 // ---- Public reads (published content) ----
@@ -47,76 +45,49 @@ export async function getVideoItems(): Promise<Video[]> {
 }
 
 // ---- Public write: submit material for moderation ----
-export async function createSubmission(formData: FormData) {
-  const kind = (formData.get("kind") as string) || "photo"
-  const title = (formData.get("title") as string)?.trim()
-  const artist = (formData.get("artist") as string)?.trim() || null
-  const crew = (formData.get("crew") as string)?.trim() || null
-  const yearRaw = formData.get("year") as string
-  const year = yearRaw ? Number.parseInt(yearRaw, 10) : null
-  const type = (formData.get("type") as string) || null
-  const location = (formData.get("location") as string)?.trim() || null
-  const note = (formData.get("note") as string)?.trim() || null
-  const contact = (formData.get("contact") as string)?.trim() || null
-  const videoUrl = (formData.get("videoUrl") as string)?.trim() || null
+// The file is uploaded directly from the browser to Blob (client upload),
+// so here we only receive the already-stored pathname + EXIF meta + fields.
+// This keeps the Server Action payload tiny and avoids the 1MB body limit.
+export type SubmissionInput = {
+  kind: "photo" | "video"
+  title: string
+  artist?: string
+  crew?: string
+  year?: string
+  type?: string
+  location?: string
+  note?: string
+  contact?: string
+  videoUrl?: string
+  blobPathname?: string
+  meta?: string
+}
 
+export async function createSubmission(input: SubmissionInput) {
+  const title = input.title?.trim()
   if (!title) throw new Error("Название обязательно")
 
-  let imageUrl: string | null = null
-  let meta: string | null = null
-  const file = formData.get("file") as File | null
-  if (file && file.size > 0) {
-    // Upload the original file untouched (no re-compression / resizing).
-    const blob = await put(`submissions/${Date.now()}-${file.name}`, file, {
-      access: "private",
-      addRandomSuffix: true,
-    })
-    imageUrl = `/api/file?pathname=${encodeURIComponent(blob.pathname)}`
+  const year = input.year ? Number.parseInt(input.year, 10) : null
+  const imageUrl = input.blobPathname
+    ? `/api/file?pathname=${encodeURIComponent(input.blobPathname)}`
+    : null
 
-    // Read EXIF + file info from the original buffer.
-    const buffer = Buffer.from(await file.arrayBuffer())
-    let exif: Record<string, unknown> = {}
-    try {
-      exif = (await exifr.parse(buffer, { tiff: true, exif: true, gps: true })) || {}
-    } catch {
-      exif = {}
-    }
-    const pick = (v: unknown) => (v instanceof Date ? v.toISOString() : v ?? null)
-    meta = JSON.stringify({
-      fileName: file.name,
-      fileSize: file.size,
-      mimeType: file.type || null,
-      width: pick(exif.ExifImageWidth ?? exif.ImageWidth),
-      height: pick(exif.ExifImageHeight ?? exif.ImageHeight),
-      cameraMake: pick(exif.Make),
-      cameraModel: pick(exif.Model),
-      lens: pick(exif.LensModel),
-      dateTaken: pick(exif.DateTimeOriginal ?? exif.CreateDate ?? exif.ModifyDate),
-      iso: pick(exif.ISO),
-      fNumber: pick(exif.FNumber),
-      exposureTime: pick(exif.ExposureTime),
-      focalLength: pick(exif.FocalLength),
-      gpsLat: pick(exif.latitude),
-      gpsLng: pick(exif.longitude),
-    })
-  }
-
-  if (kind === "video" && !videoUrl) throw new Error("Укажите ссылку на видео")
-  if (kind === "photo" && !imageUrl) throw new Error("Загрузите изображение")
+  if (input.kind === "video" && !input.videoUrl?.trim()) throw new Error("Укажите ссылку на видео")
+  if (input.kind === "photo" && !imageUrl) throw new Error("Загрузите изображение")
 
   await db.insert(submissions).values({
-    kind,
+    kind: input.kind,
     title,
-    artist,
-    crew,
-    year: Number.isNaN(year as number) ? null : year,
-    type,
-    location,
-    note,
-    contact,
-    videoUrl,
+    artist: input.artist?.trim() || null,
+    crew: input.crew?.trim() || null,
+    year: year != null && !Number.isNaN(year) ? year : null,
+    type: input.type || null,
+    location: input.location?.trim() || null,
+    note: input.note?.trim() || null,
+    contact: input.contact?.trim() || null,
+    videoUrl: input.videoUrl?.trim() || null,
     imageUrl,
-    meta,
+    meta: input.meta || null,
     status: "pending",
   })
 
