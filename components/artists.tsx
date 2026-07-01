@@ -16,7 +16,7 @@ export function Artists() {
       map.set(p.artist, e)
     })
     return Array.from(map.entries())
-      .sort((a, b) => b[1].count - a[1].count)
+      .sort((a, b) => a[0].localeCompare(b[0], "ru"))
       .slice(0, 9)
   }, [])
 
@@ -88,7 +88,7 @@ export function Crews() {
       e.years.push(p.year)
       map.set(p.crew, e)
     })
-    return Array.from(map.entries()).sort((a, b) => b[1].count - a[1].count)
+    return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0], "ru"))
   }, [])
 
   return (
