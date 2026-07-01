@@ -4,6 +4,7 @@ import { db } from "@/lib/db"
 import { pieces, videos, submissions } from "@/lib/db/schema"
 import { desc } from "drizzle-orm"
 import { put } from "@vercel/blob"
+import exifr from "exifr"
 import { PIECES, VIDEOS, type Piece, type Video } from "@/lib/pieces-data"
 
 // ---- Public reads (published content) ----
@@ -62,13 +63,42 @@ export async function createSubmission(formData: FormData) {
   if (!title) throw new Error("Название обязательно")
 
   let imageUrl: string | null = null
+  let meta: string | null = null
   const file = formData.get("file") as File | null
   if (file && file.size > 0) {
+    // Upload the original file untouched (no re-compression / resizing).
     const blob = await put(`submissions/${Date.now()}-${file.name}`, file, {
       access: "private",
       addRandomSuffix: true,
     })
     imageUrl = `/api/file?pathname=${encodeURIComponent(blob.pathname)}`
+
+    // Read EXIF + file info from the original buffer.
+    const buffer = Buffer.from(await file.arrayBuffer())
+    let exif: Record<string, unknown> = {}
+    try {
+      exif = (await exifr.parse(buffer, { tiff: true, exif: true, gps: true })) || {}
+    } catch {
+      exif = {}
+    }
+    const pick = (v: unknown) => (v instanceof Date ? v.toISOString() : v ?? null)
+    meta = JSON.stringify({
+      fileName: file.name,
+      fileSize: file.size,
+      mimeType: file.type || null,
+      width: pick(exif.ExifImageWidth ?? exif.ImageWidth),
+      height: pick(exif.ExifImageHeight ?? exif.ImageHeight),
+      cameraMake: pick(exif.Make),
+      cameraModel: pick(exif.Model),
+      lens: pick(exif.LensModel),
+      dateTaken: pick(exif.DateTimeOriginal ?? exif.CreateDate ?? exif.ModifyDate),
+      iso: pick(exif.ISO),
+      fNumber: pick(exif.FNumber),
+      exposureTime: pick(exif.ExposureTime),
+      focalLength: pick(exif.FocalLength),
+      gpsLat: pick(exif.latitude),
+      gpsLng: pick(exif.longitude),
+    })
   }
 
   if (kind === "video" && !videoUrl) throw new Error("Укажите ссылку на видео")
@@ -86,6 +116,7 @@ export async function createSubmission(formData: FormData) {
     contact,
     videoUrl,
     imageUrl,
+    meta,
     status: "pending",
   })
 

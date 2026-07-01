@@ -29,7 +29,38 @@ type Sub = {
   imageUrl: string | null
   videoUrl: string | null
   contact: string | null
+  meta: string | null
   status: string
+}
+
+type Meta = {
+  fileName?: string
+  fileSize?: number
+  mimeType?: string | null
+  width?: number | null
+  height?: number | null
+  cameraMake?: string | null
+  cameraModel?: string | null
+  lens?: string | null
+  dateTaken?: string | null
+  iso?: number | null
+  fNumber?: number | null
+  exposureTime?: number | null
+  focalLength?: number | null
+  gpsLat?: number | null
+  gpsLng?: number | null
+}
+
+function formatBytes(n?: number) {
+  if (!n) return "—"
+  if (n < 1024) return `${n} B`
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`
+  return `${(n / 1024 / 1024).toFixed(1)} MB`
+}
+
+function formatExposure(t?: number | null) {
+  if (!t) return null
+  return t >= 1 ? `${t}s` : `1/${Math.round(1 / t)}s`
 }
 type Piece = { id: number; title: string; artist: string; year: number | null; imageUrl: string; type: string }
 type Video = { id: number; title: string; author: string; platform: string; url: string }
@@ -50,6 +81,7 @@ export function AdminDashboard({
   const router = useRouter()
   const [tab, setTab] = useState<Tab>("pending")
   const [isPending, startTransition] = useTransition()
+  const [preview, setPreview] = useState<Sub | null>(null)
   const pending = subs.filter((s) => s.status === "pending")
 
   function run(fn: () => Promise<unknown>) {
@@ -112,16 +144,27 @@ export function AdminDashboard({
             )}
             {pending.map((s) => (
               <div key={s.id} className="grid grid-cols-1 gap-4 border border-white/15 p-4 md:grid-cols-[200px_1fr_auto]">
-                <div className="aspect-video overflow-hidden border border-white/10 bg-zinc-900">
-                  {s.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
+                {s.imageUrl ? (
+                  <button
+                    type="button"
+                    onClick={() => setPreview(s)}
+                    className="group relative aspect-video overflow-hidden border border-white/10 bg-zinc-900"
+                    title="Открыть в полном размере"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={s.imageUrl || "/placeholder.svg"} alt={s.title} crossOrigin="anonymous" className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="flex h-full items-center justify-center text-white/30" style={{ ...MONO, fontSize: 11 }}>
-                      {s.kind === "video" ? "ВИДЕО" : "нет фото"}
-                    </div>
-                  )}
-                </div>
+                    <span
+                      className="absolute inset-0 flex items-center justify-center bg-black/60 text-lime-400 opacity-0 transition group-hover:opacity-100"
+                      style={{ ...MONO, fontSize: 11 }}
+                    >
+                      ОТКРЫТЬ
+                    </span>
+                  </button>
+                ) : (
+                  <div className="flex aspect-video items-center justify-center border border-white/10 bg-zinc-900 text-white/30" style={{ ...MONO, fontSize: 11 }}>
+                    {s.kind === "video" ? "ВИДЕО" : "нет фото"}
+                  </div>
+                )}
                 <div className="space-y-1" style={MONO}>
                   <div className="text-lg text-white" style={IMPACT}>
                     {s.title}
@@ -225,6 +268,94 @@ export function AdminDashboard({
           </div>
         )}
       </main>
+
+      {preview && preview.imageUrl && (
+        <Lightbox sub={preview} onClose={() => setPreview(null)} />
+      )}
+    </div>
+  )
+}
+
+function Lightbox({ sub, onClose }: { sub: Sub; onClose: () => void }) {
+  let meta: Meta = {}
+  try {
+    meta = sub.meta ? (JSON.parse(sub.meta) as Meta) : {}
+  } catch {
+    meta = {}
+  }
+
+  const rows: [string, string | null][] = [
+    ["Файл", meta.fileName ?? null],
+    ["Размер файла", meta.fileSize ? formatBytes(meta.fileSize) : null],
+    ["Формат", meta.mimeType ?? null],
+    ["Разрешение", meta.width && meta.height ? `${meta.width} × ${meta.height} px` : null],
+    ["Дата съёмки", meta.dateTaken ? new Date(meta.dateTaken).toLocaleString("ru-RU") : null],
+    ["Камера", [meta.cameraMake, meta.cameraModel].filter(Boolean).join(" ") || null],
+    ["Объектив", meta.lens ?? null],
+    ["ISO", meta.iso != null ? String(meta.iso) : null],
+    ["Диафрагма", meta.fNumber != null ? `f/${meta.fNumber}` : null],
+    ["Выдержка", formatExposure(meta.exposureTime)],
+    ["Фокусное", meta.focalLength != null ? `${meta.focalLength} мм` : null],
+    ["GPS", meta.gpsLat != null && meta.gpsLng != null ? `${meta.gpsLat.toFixed(5)}, ${meta.gpsLng.toFixed(5)}` : null],
+  ]
+  const hasExif = rows.some(([label, v]) => v && !["Файл", "Размер файла", "Формат"].includes(label))
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        className="flex max-h-[90vh] w-full max-w-6xl flex-col gap-4 overflow-auto md:flex-row"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex-1">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={sub.imageUrl || "/placeholder.svg"}
+            alt={sub.title}
+            crossOrigin="anonymous"
+            className="max-h-[85vh] w-full object-contain"
+          />
+        </div>
+        <div className="w-full shrink-0 border border-white/15 bg-black p-4 md:w-80" style={MONO}>
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-lg text-white" style={IMPACT}>
+              МЕТАДАННЫЕ
+            </span>
+            <button onClick={onClose} className="text-white/50 hover:text-white" style={{ fontSize: 18 }} aria-label="Закрыть">
+              ✕
+            </button>
+          </div>
+          <dl className="space-y-2" style={{ fontSize: 12 }}>
+            {rows
+              .filter(([, v]) => v)
+              .map(([label, v]) => (
+                <div key={label} className="flex justify-between gap-3 border-b border-white/5 pb-1">
+                  <dt className="text-white/40">{label}</dt>
+                  <dd className="text-right text-white/80">{v}</dd>
+                </div>
+              ))}
+          </dl>
+          {!hasExif && (
+            <p className="mt-3 text-white/30" style={{ fontSize: 11 }}>
+              EXIF-данные в этом файле отсутствуют (могли быть удалены при пересылке).
+            </p>
+          )}
+          <a
+            href={sub.imageUrl!}
+            download
+            target="_blank"
+            rel="noreferrer"
+            className="mt-4 block bg-lime-400 px-4 py-2 text-center text-black hover:bg-lime-300"
+            style={{ fontSize: 11 }}
+          >
+            СКАЧАТЬ ОРИГИНАЛ
+          </a>
+        </div>
+      </div>
     </div>
   )
 }
