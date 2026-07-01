@@ -75,9 +75,16 @@ export function Artists({ items = PIECES }: { items?: Piece[] }) {
   )
 }
 
+// Команды, которые всегда показываются в списке, даже если работ пока нет.
+const FIXED_CREWS = ["KGM", "DKS", "CTS", "INTRO", "AGRES", "TK5", "SHADE"]
+
 export function Crews({ items = PIECES }: { items?: Piece[] }) {
   const list = useMemo(() => {
     const map = new Map<string, { count: number; artists: Set<string>; years: number[] }>()
+    // Сначала добавляем фиксированные команды с нулевыми счётчиками.
+    FIXED_CREWS.forEach((name) => {
+      map.set(name, { count: 0, artists: new Set<string>(), years: [] })
+    })
     items.forEach((p) => {
       if (!p.crew || p.crew === "—") return
       const e = map.get(p.crew) ?? { count: 0, artists: new Set<string>(), years: [] }

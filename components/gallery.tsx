@@ -1,7 +1,7 @@
 "use client"
 
-import { useMemo, useState } from "react"
-import { Filter } from "lucide-react"
+import { useMemo, useState, useEffect } from "react"
+import { Filter, X } from "lucide-react"
 import { PIECES, TYPES, MONO, IMPACT, type Piece } from "@/lib/pieces-data"
 
 type Sort = "year-desc" | "year-asc" | "artist" | "crew"
@@ -20,6 +20,7 @@ export function Gallery({
   const [year, setYear] = useState<string>("all")
   const [type, setType] = useState<string>("all")
   const [sort, setSort] = useState<Sort>("year-desc")
+  const [selected, setSelected] = useState<Piece | null>(null)
 
   const artists = useMemo(() => ["all", ...Array.from(new Set(items.map((p) => p.artist)))], [items])
   const crews = useMemo(() => ["all", ...Array.from(new Set(items.map((p) => p.crew)))], [items])
@@ -108,7 +109,7 @@ export function Gallery({
 
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((p) => (
-            <PieceCard key={p.id} piece={p} />
+            <PieceCard key={p.id} piece={p} onOpen={() => setSelected(p)} />
           ))}
         </div>
         {filtered.length === 0 && (
@@ -120,13 +121,71 @@ export function Gallery({
           </div>
         )}
       </div>
+
+      {selected && <Lightbox piece={selected} onClose={() => setSelected(null)} />}
     </section>
   )
 }
 
-function PieceCard({ piece }: { piece: Piece }) {
+function Lightbox({ piece, onClose }: { piece: Piece; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose()
+    }
+    document.addEventListener("keydown", onKey)
+    document.body.style.overflow = "hidden"
+    return () => {
+      document.removeEventListener("keydown", onKey)
+      document.body.style.overflow = ""
+    }
+  }, [onClose])
+
   return (
-    <article className="group relative overflow-hidden border border-white/10 bg-black transition hover:border-lime-400/60">
+    <div
+      className="fixed inset-0 z-50 flex flex-col bg-black/95"
+      role="dialog"
+      aria-modal="true"
+      aria-label={piece.title}
+      onClick={onClose}
+    >
+      <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
+        <div className="min-w-0">
+          <h3 className="truncate text-white" style={{ ...IMPACT, fontSize: 24, letterSpacing: "0.02em" }}>
+            {piece.title.toUpperCase()}
+          </h3>
+          <div className="mt-1 truncate text-white/60" style={{ ...MONO, fontSize: 12 }}>
+            {piece.artist} · <span className="text-lime-400">{piece.crew}</span> · {piece.year}
+            {piece.location ? ` · ${piece.location}` : ""}
+          </div>
+        </div>
+        <button
+          onClick={onClose}
+          aria-label="Закрыть"
+          className="ml-4 flex h-10 w-10 shrink-0 items-center justify-center border border-white/20 text-white transition hover:border-lime-400 hover:text-lime-400"
+        >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+      <div className="flex flex-1 items-center justify-center overflow-hidden p-4">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={piece.image || "/placeholder.svg"}
+          alt={piece.title}
+          crossOrigin="anonymous"
+          className="max-h-full max-w-full object-contain"
+          onClick={(e) => e.stopPropagation()}
+        />
+      </div>
+    </div>
+  )
+}
+
+function PieceCard({ piece, onOpen }: { piece: Piece; onOpen: () => void }) {
+  return (
+    <article
+      onClick={onOpen}
+      className="group relative cursor-pointer overflow-hidden border border-white/10 bg-black transition hover:border-lime-400/60"
+    >
       <div className="relative aspect-[4/3] overflow-hidden">
         <img
           src={piece.image || "/placeholder.svg"}
