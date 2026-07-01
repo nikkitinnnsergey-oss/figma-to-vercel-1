@@ -6,9 +6,17 @@ import { PIECES, TYPES, MONO, IMPACT, type Piece } from "@/lib/pieces-data"
 
 type Sort = "year-desc" | "year-asc" | "artist" | "crew"
 
-export function Gallery({ items = PIECES }: { items?: Piece[] }) {
-  const [artist, setArtist] = useState<string>("all")
-  const [crew, setCrew] = useState<string>("all")
+export function Gallery({
+  items = PIECES,
+  initialCrew,
+  initialArtist,
+}: {
+  items?: Piece[]
+  initialCrew?: string
+  initialArtist?: string
+}) {
+  const [artist, setArtist] = useState<string>(initialArtist ?? "all")
+  const [crew, setCrew] = useState<string>(initialCrew ?? "all")
   const [year, setYear] = useState<string>("all")
   const [type, setType] = useState<string>("all")
   const [sort, setSort] = useState<Sort>("year-desc")

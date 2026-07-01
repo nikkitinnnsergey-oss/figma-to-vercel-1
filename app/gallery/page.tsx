@@ -5,12 +5,17 @@ import { getGalleryItems } from "@/app/actions/public"
 
 export const dynamic = "force-dynamic"
 
-export default async function GalleryPage() {
+export default async function GalleryPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ crew?: string; artist?: string }>
+}) {
   const items = await getGalleryItems()
+  const { crew, artist } = await searchParams
   return (
     <div className="min-h-screen bg-black text-white">
       <Header />
-      <Gallery items={items} />
+      <Gallery items={items} initialCrew={crew} initialArtist={artist} />
       <Footer />
     </div>
   )

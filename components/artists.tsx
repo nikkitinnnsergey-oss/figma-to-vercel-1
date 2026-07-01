@@ -2,13 +2,13 @@
 
 import { useMemo } from "react"
 import Link from "next/link"
-import { PIECES, CREWS_LIST, MONO, IMPACT } from "@/lib/pieces-data"
+import { PIECES, MONO, IMPACT, type Piece } from "@/lib/pieces-data"
 import { SectionTitle } from "@/components/gallery"
 
-export function Artists() {
+export function Artists({ items = PIECES }: { items?: Piece[] }) {
   const list = useMemo(() => {
     const map = new Map<string, { count: number; crews: Set<string>; years: number[] }>()
-    PIECES.forEach((p) => {
+    items.forEach((p) => {
       const e = map.get(p.artist) ?? { count: 0, crews: new Set<string>(), years: [] }
       e.count++
       e.crews.add(p.crew)
@@ -18,7 +18,7 @@ export function Artists() {
     return Array.from(map.entries())
       .sort((a, b) => a[0].localeCompare(b[0], "ru"))
       .slice(0, 9)
-  }, [])
+  }, [items])
 
   return (
     <section id="artists" className="border-b border-lime-400/20 bg-black">
@@ -75,13 +75,11 @@ export function Artists() {
   )
 }
 
-export function Crews() {
+export function Crews({ items = PIECES }: { items?: Piece[] }) {
   const list = useMemo(() => {
     const map = new Map<string, { count: number; artists: Set<string>; years: number[] }>()
-    CREWS_LIST.forEach((c) => {
-      if (!map.has(c.name)) map.set(c.name, { count: 0, artists: new Set<string>(), years: [] })
-    })
-    PIECES.forEach((p) => {
+    items.forEach((p) => {
+      if (!p.crew || p.crew === "—") return
       const e = map.get(p.crew) ?? { count: 0, artists: new Set<string>(), years: [] }
       e.count++
       e.artists.add(p.artist)
@@ -89,7 +87,7 @@ export function Crews() {
       map.set(p.crew, e)
     })
     return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0], "ru"))
-  }, [])
+  }, [items])
 
   return (
     <section id="crews" className="border-b border-lime-400/20 bg-zinc-950">
@@ -97,12 +95,13 @@ export function Crews() {
         <SectionTitle eyebrow="03 / crews" title="Команды" />
         <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
           {list.map(([name, info]) => (
-            <div
+            <Link
               key={name}
-              className="relative overflow-hidden border border-lime-400/30 bg-black p-8 transition hover:border-lime-400"
+              href={`/gallery?crew=${encodeURIComponent(name)}`}
+              className="group relative block overflow-hidden border border-lime-400/30 bg-black p-8 transition hover:border-lime-400"
             >
               <div
-                className="pointer-events-none absolute -right-6 -top-6 text-lime-400/10"
+                className="pointer-events-none absolute -right-6 -top-6 text-lime-400/10 transition group-hover:text-lime-400/20"
                 style={{ ...IMPACT, fontSize: 200, lineHeight: 0.8 }}
               >
                 {name}
@@ -111,7 +110,10 @@ export function Crews() {
                 <div className="text-lime-400" style={{ ...MONO, fontSize: 10, letterSpacing: "0.4em" }}>
                   CREW
                 </div>
-                <h3 className="mt-2 text-white" style={{ ...IMPACT, fontSize: 64, lineHeight: 1 }}>
+                <h3
+                  className="mt-2 text-white transition group-hover:text-lime-400"
+                  style={{ ...IMPACT, fontSize: 64, lineHeight: 1 }}
+                >
                   {name}
                 </h3>
                 <dl className="mt-6 space-y-1 text-white/60" style={{ ...MONO, fontSize: 12 }}>
@@ -121,8 +123,14 @@ export function Crews() {
                     <Row k="период" v={`${Math.min(...info.years)} — ${Math.max(...info.years)}`} />
                   )}
                 </dl>
+                <div
+                  className="mt-6 flex items-center gap-2 text-lime-400 opacity-0 transition group-hover:opacity-100"
+                  style={{ ...MONO, fontSize: 11, letterSpacing: "0.15em" }}
+                >
+                  СМОТРЕТЬ РАБОТЫ →
+                </div>
               </div>
-            </div>
+            </Link>
           ))}
         </div>
       </div>
