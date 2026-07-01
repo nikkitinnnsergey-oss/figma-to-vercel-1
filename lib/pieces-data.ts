@@ -49,6 +49,8 @@ export const CREWS_LIST = [
   { name: "KGM" },
   { name: "CGS" },
   { name: "AES" },
+  { name: "CTS" },
+  { name: "DKS" },
 ]
 
 export const MONO = { fontFamily: "'Courier New', monospace" }
