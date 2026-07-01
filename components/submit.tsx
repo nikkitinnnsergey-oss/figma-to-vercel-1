@@ -16,8 +16,23 @@ import exifr from "exifr"
 
 const MONO = { fontFamily: "'Courier New', monospace" }
 const STORAGE_KEY = "gorky-my-submissions"
+const MAX_FILES = 10
+const MAX_SIZE = 20 * 1024 * 1024
 
 type Ref = { id: number; token: string }
+
+// A file the visitor picked, already prepared for upload (HEIC converted to JPEG).
+type Prepared = {
+  key: string
+  originalName: string // name shown to the user
+  uploadFile: File // the file actually uploaded (JPEG if converted)
+  previewUrl: string // object URL for the thumbnail
+  meta: string // EXIF extracted from the original file
+}
+
+function isHeic(file: File) {
+  return /image\/hei[cf]/i.test(file.type) || /\.(heic|heif)$/i.test(file.name)
+}
 
 function readRefs(): Ref[] {
   if (typeof window === "undefined") return []
@@ -34,7 +49,8 @@ function writeRefs(refs: Ref[]) {
 
 export function Submit() {
   const [mode, setMode] = useState<"photo" | "video">("photo")
-  const [files, setFiles] = useState<File[]>([])
+  const [files, setFiles] = useState<Prepared[]>([])
+  const [preparing, setPreparing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -69,10 +85,82 @@ export function Submit() {
     return () => clearTimeout(t)
   }, [toast])
 
+  // Clean up preview object URLs when the component unmounts.
+  useEffect(() => {
+    return () => {
+      files.forEach((f) => URL.revokeObjectURL(f.previewUrl))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  async function prepareFile(file: File): Promise<Prepared> {
+    // Read EXIF from the ORIGINAL file first (conversion strips metadata).
+    const meta = await extractMeta(file)
+    let uploadFile = file
+    if (isHeic(file)) {
+      // Browsers can't render HEIC, so convert to JPEG for preview + display.
+      const heic2any = (await import("heic2any")).default
+      const converted = (await heic2any({ blob: file, toType: "image/jpeg", quality: 0.92 })) as Blob
+      const newName = file.name.replace(/\.(heic|heif)$/i, ".jpg")
+      uploadFile = new File([converted], newName, { type: "image/jpeg" })
+    }
+    return {
+      key: `${file.name}-${file.size}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      originalName: file.name,
+      uploadFile,
+      previewUrl: URL.createObjectURL(uploadFile),
+      meta,
+    }
+  }
+
+  async function addFiles(incoming: File[]) {
+    setError(null)
+    const images = incoming.filter((f) => f.type.startsWith("image/") || isHeic(f))
+    if (images.length === 0) return
+
+    const remaining = MAX_FILES - files.length
+    if (remaining <= 0) {
+      setError(`Можно загрузить не более ${MAX_FILES} файлов`)
+      return
+    }
+
+    const tooBig = images.find((f) => f.size > MAX_SIZE)
+    if (tooBig) {
+      setError(`Файл "${tooBig.name}" больше 20 МБ`)
+    }
+    const accepted = images.filter((f) => f.size <= MAX_SIZE).slice(0, remaining)
+    if (images.length > remaining) {
+      setError(`Можно загрузить не более ${MAX_FILES} файлов — добавлены первые ${remaining}`)
+    }
+    if (accepted.length === 0) return
+
+    setPreparing(true)
+    try {
+      const prepared: Prepared[] = []
+      for (const file of accepted) {
+        try {
+          prepared.push(await prepareFile(file))
+        } catch {
+          setError(`Не удалось обработать файл "${file.name}"`)
+        }
+      }
+      setFiles((p) => [...p, ...prepared])
+    } finally {
+      setPreparing(false)
+    }
+  }
+
+  function removeFile(key: string) {
+    setFiles((p) => {
+      const target = p.find((f) => f.key === key)
+      if (target) URL.revokeObjectURL(target.previewUrl)
+      return p.filter((f) => f.key !== key)
+    })
+  }
+
   function onDrop(e: React.DragEvent) {
     e.preventDefault()
-    const dropped = Array.from(e.dataTransfer.files)
-    setFiles((p) => [...p, ...dropped])
+    addFiles(Array.from(e.dataTransfer.files))
   }
 
   async function handleWithdraw(id: number) {
@@ -122,26 +210,8 @@ export function Submit() {
     setMsg(null)
     setError(null)
     try {
-      let blobPathname: string | undefined
-      let meta: string | undefined
-
-      if (mode === "photo") {
-        const file = files[0]
-        if (!file) throw new Error("Загрузите изображение")
-        if (file.size > 20 * 1024 * 1024) throw new Error("Файл больше 20 МБ")
-        // Read EXIF in the browser from the original file (no compression).
-        meta = await extractMeta(file)
-        // Upload the original file straight to Blob, bypassing the server action body limit.
-        const blob = await upload(`submissions/${file.name}`, file, {
-          access: "private",
-          handleUploadUrl: "/api/upload",
-        })
-        blobPathname = blob.pathname
-      }
-
-      const res = await createSubmission({
-        kind: mode,
-        title: (formData.get("title") as string) || "",
+      const baseTitle = (formData.get("title") as string) || ""
+      const common = {
         artist: (formData.get("artist") as string) || undefined,
         crew: (formData.get("crew") as string) || undefined,
         year: (formData.get("year") as string) || undefined,
@@ -149,17 +219,49 @@ export function Submit() {
         location: (formData.get("location") as string) || undefined,
         note: (formData.get("note") as string) || undefined,
         contact: (formData.get("contact") as string) || undefined,
-        videoUrl: (formData.get("videoUrl") as string) || undefined,
-        blobPathname,
-        meta,
-      })
-      // Remember this submission on this device so the visitor can track/withdraw it.
-      if (res?.id && res?.token) {
-        writeRefs([{ id: res.id, token: res.token }, ...readRefs()])
+      }
+
+      const newRefs: Ref[] = []
+
+      if (mode === "photo") {
+        if (files.length === 0) throw new Error("Загрузите изображение")
+        // Upload each prepared file and create one submission per photo.
+        for (let i = 0; i < files.length; i++) {
+          const f = files[i]
+          const blob = await upload(`submissions/${f.uploadFile.name}`, f.uploadFile, {
+            access: "private",
+            handleUploadUrl: "/api/upload",
+          })
+          const res = await createSubmission({
+            kind: "photo",
+            title: files.length > 1 ? `${baseTitle} (${i + 1})` : baseTitle,
+            ...common,
+            blobPathname: blob.pathname,
+            meta: f.meta,
+          })
+          if (res?.id && res?.token) newRefs.push({ id: res.id, token: res.token })
+        }
+      } else {
+        const res = await createSubmission({
+          kind: "video",
+          title: baseTitle,
+          ...common,
+          videoUrl: (formData.get("videoUrl") as string) || undefined,
+        })
+        if (res?.id && res?.token) newRefs.push({ id: res.id, token: res.token })
+      }
+
+      // Remember these submissions on this device so the visitor can track/withdraw them.
+      if (newRefs.length > 0) {
+        writeRefs([...newRefs, ...readRefs()])
         await refreshMine()
       }
+
+      const count = newRefs.length
+      const noun = mode === "video" ? "Видео" : count > 1 ? `${count} фотографий` : "Фотография"
       setMsg("Отправлено на модерацию. Спасибо!")
-      setToast("Фотография отправлена на модерацию")
+      setToast(`${noun} отправлено на модерацию`)
+      files.forEach((f) => URL.revokeObjectURL(f.previewUrl))
       setFiles([])
       ;(document.getElementById("submit-form") as HTMLFormElement | null)?.reset()
     } catch (e) {
@@ -208,30 +310,63 @@ export function Submit() {
         <form id="submit-form" action={action} className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
           <div className="lg:col-span-2">
             {mode === "photo" ? (
-              <label
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={onDrop}
-                className="flex aspect-[16/9] cursor-pointer flex-col items-center justify-center border-2 border-dashed border-white/20 bg-black p-10 text-center transition hover:border-lime-400"
-              >
-                <Upload className="h-10 w-10 text-lime-400" />
-                <div className="mt-4 text-white" style={{ fontFamily: "'Impact', sans-serif", fontSize: 28 }}>
-                  ПЕРЕТАЩИТЕ ФАЙЛ
-                </div>
-                <div className="mt-1 text-white/40" style={{ ...MONO, fontSize: 12 }}>
-                  jpg · png · webp · до 20мб
-                </div>
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
-                />
+              <div className="space-y-4">
+                <label
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={onDrop}
+                  className="flex aspect-[16/9] cursor-pointer flex-col items-center justify-center border-2 border-dashed border-white/20 bg-black p-10 text-center transition hover:border-lime-400"
+                >
+                  <Upload className="h-10 w-10 text-lime-400" />
+                  <div className="mt-4 text-white" style={{ fontFamily: "'Impact', sans-serif", fontSize: 28 }}>
+                    ПЕРЕТАЩИТЕ ФАЙЛЫ
+                  </div>
+                  <div className="mt-1 text-white/40" style={{ ...MONO, fontSize: 12 }}>
+                    jpg · png · webp · heic · до 20мб · до {MAX_FILES} шт.
+                  </div>
+                  <input
+                    type="file"
+                    accept="image/*,.heic,.heif"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      addFiles(Array.from(e.target.files ?? []))
+                      e.target.value = ""
+                    }}
+                  />
+                  {preparing && (
+                    <div className="mt-4 text-lime-400" style={{ ...MONO, fontSize: 12 }}>
+                      обработка файлов…
+                    </div>
+                  )}
+                  {files.length > 0 && !preparing && (
+                    <div className="mt-4 text-lime-400" style={{ ...MONO, fontSize: 12 }}>
+                      выбрано: {files.length} / {MAX_FILES}
+                    </div>
+                  )}
+                </label>
+
                 {files.length > 0 && (
-                  <div className="mt-4 text-lime-400" style={{ ...MONO, fontSize: 12 }}>
-                    выбрано: {files[0].name}
+                  <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5">
+                    {files.map((f) => (
+                      <div key={f.key} className="group relative aspect-square overflow-hidden border border-white/10 bg-black">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={f.previewUrl || "/placeholder.svg"} alt={f.originalName} className="h-full w-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => removeFile(f.key)}
+                          className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center bg-black/80 text-red-400 opacity-0 transition hover:text-red-300 group-hover:opacity-100"
+                          aria-label={`Удалить ${f.originalName}`}
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                        <div className="absolute inset-x-0 bottom-0 truncate bg-black/70 px-1 py-0.5 text-white/70" style={{ ...MONO, fontSize: 9 }}>
+                          {f.originalName}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 )}
-              </label>
+              </div>
             ) : (
               <div className="space-y-3">
                 <Field label="Ссылка YouTube / Vimeo / Яндекс.Диск" icon={<LinkIcon className="h-3 w-3" />}>
@@ -295,11 +430,11 @@ export function Submit() {
             </Field>
             <button
               type="submit"
-              disabled={busy}
+              disabled={busy || preparing}
               className="w-full bg-lime-400 px-6 py-3 text-black transition hover:bg-lime-300 disabled:opacity-50"
               style={{ ...MONO, letterSpacing: "0.2em" }}
             >
-              {busy ? "ОТПРАВКА..." : "ОТПРАВИТЬ НА МОДЕРАЦИЮ"}
+              {busy ? "ОТПРАВКА..." : preparing ? "ОБРАБОТКА..." : "ОТПРАВИТЬ НА МОДЕРАЦИЮ"}
             </button>
             {msg && (
               <p className="border border-lime-400/40 bg-lime-400/10 px-3 py-2 text-lime-400" style={{ ...MONO, fontSize: 12 }}>
