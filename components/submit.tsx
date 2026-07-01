@@ -59,14 +59,12 @@ export function Submit() {
 
   const refreshMine = useCallback(async () => {
     const refs = readRefs()
-    if (refs.length === 0) {
-      setMine([])
-      return
-    }
     try {
+      // The server also matches by the session cookie, so uploads persist for
+      // the session even when localStorage is unavailable (e.g. in an iframe).
       const rows = await getMySubmissions(refs)
       setMine(rows)
-      // Drop refs that no longer exist server-side (e.g. removed by admin).
+      // Keep localStorage in sync as a best-effort mirror of what still exists.
       const alive = new Set(rows.map((r) => r.id))
       const pruned = refs.filter((r) => alive.has(r.id))
       if (pruned.length !== refs.length) writeRefs(pruned)
@@ -164,12 +162,12 @@ export function Submit() {
   }
 
   async function handleWithdraw(id: number) {
-    const refs = readRefs()
-    const ref = refs.find((r) => r.id === id)
-    if (!ref) return
     if (!confirm("Отозвать эту работу? Её удалят из очереди на модерацию.")) return
+    const refs = readRefs()
+    // Token from localStorage if present; otherwise the server verifies via session cookie.
+    const token = refs.find((r) => r.id === id)?.token
     try {
-      await withdrawSubmission(id, ref.token)
+      await withdrawSubmission(id, token)
       writeRefs(refs.filter((r) => r.id !== id))
       setMine((prev) => prev.filter((r) => r.id !== id))
       setToast("Работа отозвана")

@@ -2,9 +2,10 @@
 
 import { db } from "@/lib/db"
 import { pieces, videos, submissions } from "@/lib/db/schema"
-import { desc, eq, and, inArray } from "drizzle-orm"
+import { desc, eq, and, or, inArray, sql } from "drizzle-orm"
 import { del } from "@vercel/blob"
 import { randomUUID } from "crypto"
+import { ensureUploadSession, getUploadSession } from "@/lib/upload-session"
 import { PIECES, VIDEOS, type Piece, type Video } from "@/lib/pieces-data"
 
 // ---- Public reads (published content) ----
@@ -79,6 +80,9 @@ export async function createSubmission(input: SubmissionInput) {
 
   // Secret token lets the anonymous uploader withdraw their own submission later.
   const deleteToken = randomUUID()
+  // Session cookie ties this upload to the current browser session server-side,
+  // so the visitor's uploads persist reliably even without localStorage.
+  const sessionId = await ensureUploadSession()
 
   const [row] = await db
     .insert(submissions)
@@ -96,6 +100,7 @@ export async function createSubmission(input: SubmissionInput) {
       imageUrl,
       meta: input.meta || null,
       deleteToken,
+      sessionId,
       status: "pending",
     })
     .returning({ id: submissions.id })
@@ -117,19 +122,33 @@ export type MySubmission = {
 }
 
 export async function getMySubmissions(
-  refs: { id: number; token: string }[],
+  refs: { id: number; token: string }[] = [],
 ): Promise<MySubmission[]> {
-  if (!refs || refs.length === 0) return []
+  const sessionId = await getUploadSession()
   const ids = refs.map((r) => r.id)
+
+  // Nothing to match against — no session cookie and no stored refs.
+  if (!sessionId && ids.length === 0) return []
+
   const rows = await db
     .select()
     .from(submissions)
-    .where(inArray(submissions.id, ids))
+    .where(
+      or(
+        sessionId ? eq(submissions.sessionId, sessionId) : sql`false`,
+        ids.length > 0 ? inArray(submissions.id, ids) : sql`false`,
+      ),
+    )
     .orderBy(desc(submissions.createdAt))
 
   const tokenById = new Map(refs.map((r) => [r.id, r.token]))
   return rows
-    .filter((r) => r.deleteToken && tokenById.get(r.id) === r.deleteToken)
+    // Keep rows owned by this session, or verified by a matching localStorage token.
+    .filter(
+      (r) =>
+        (sessionId && r.sessionId === sessionId) ||
+        (r.deleteToken && tokenById.get(r.id) === r.deleteToken),
+    )
     .map((r) => ({
       id: r.id,
       kind: r.kind,
@@ -141,10 +160,17 @@ export async function getMySubmissions(
     }))
 }
 
-// ---- Withdraw (delete) a submission the visitor uploaded, verified by token ----
-export async function withdrawSubmission(id: number, token: string) {
+// ---- Withdraw (delete) a submission the visitor uploaded ----
+// Ownership is proven either by the secret token (localStorage) or by the
+// server-side session cookie, so it works even when localStorage is blocked.
+export async function withdrawSubmission(id: number, token?: string) {
   const [row] = await db.select().from(submissions).where(eq(submissions.id, id))
-  if (!row || row.deleteToken !== token) throw new Error("Нельзя удалить эту заявку")
+  if (!row) throw new Error("Нельзя удалить эту заявку")
+
+  const sessionId = await getUploadSession()
+  const ownsByToken = !!token && row.deleteToken === token
+  const ownsBySession = !!sessionId && row.sessionId === sessionId
+  if (!ownsByToken && !ownsBySession) throw new Error("Нельзя удалить эту заявку")
 
   // Best-effort cleanup of the stored blob.
   if (row.imageUrl) {
@@ -158,6 +184,6 @@ export async function withdrawSubmission(id: number, token: string) {
     }
   }
 
-  await db.delete(submissions).where(and(eq(submissions.id, id), eq(submissions.deleteToken, token)))
+  await db.delete(submissions).where(eq(submissions.id, id))
   return { ok: true }
 }

@@ -80,6 +80,7 @@ export const submissions = pgTable("submissions", {
   contact: text("contact"),
   meta: text("meta"),
   deleteToken: text("delete_token"),
+  sessionId: text("session_id"),
   status: text("status").notNull().default("pending"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   reviewedAt: timestamp("reviewed_at"),
