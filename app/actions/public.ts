@@ -65,10 +65,10 @@ export async function createSubmission(formData: FormData) {
   const file = formData.get("file") as File | null
   if (file && file.size > 0) {
     const blob = await put(`submissions/${Date.now()}-${file.name}`, file, {
-      access: "public",
+      access: "private",
       addRandomSuffix: true,
     })
-    imageUrl = blob.url
+    imageUrl = `/api/file?pathname=${encodeURIComponent(blob.pathname)}`
   }
 
   if (kind === "video" && !videoUrl) throw new Error("Укажите ссылку на видео")

@@ -78,10 +78,10 @@ export async function addPiece(formData: FormData) {
   const file = formData.get("file") as File | null
   if (file && file.size > 0) {
     const blob = await put(`pieces/${Date.now()}-${file.name}`, file, {
-      access: "public",
+      access: "private",
       addRandomSuffix: true,
     })
-    imageUrl = blob.url
+    imageUrl = `/api/file?pathname=${encodeURIComponent(blob.pathname)}`
   }
   if (!imageUrl) throw new Error("Нужно изображение (файл или ссылка)")
 
