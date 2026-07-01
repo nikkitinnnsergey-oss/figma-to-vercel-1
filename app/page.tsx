@@ -2,6 +2,7 @@ import { Header } from "@/components/header"
 import { Hero } from "@/components/hero"
 import { Gallery } from "@/components/gallery"
 import { Artists } from "@/components/artists"
+import { About, Footer } from "@/components/about"
 
 export default function HomePage() {
   return (
@@ -10,6 +11,8 @@ export default function HomePage() {
       <Hero />
       <Gallery />
       <Artists />
+      <About />
+      <Footer />
     </div>
   )
 }
