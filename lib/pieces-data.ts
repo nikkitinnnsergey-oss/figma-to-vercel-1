@@ -24,12 +24,7 @@ export const PIECES: Piece[] = [
   { id: "p12", title: "Раритет 2001", artist: "ВЕДРО", crew: "AES", year: 2001, location: "ст. Новогиреево", type: "piece", image: "https://images.unsplash.com/photo-1561059489-1c39b1a35d76?w=900" },
 ]
 
-export const HERO_IMAGES = [
-  "https://images.unsplash.com/photo-1551913902-c92207136625?w=1600",
-  "https://images.unsplash.com/photo-1561059488-916d69792237?w=1600",
-  "https://images.unsplash.com/photo-1572639774970-7b85ae8b9a08?w=1600",
-  "https://images.unsplash.com/photo-1499781350541-7783f6c6a0c8?w=1600",
-]
+export const HERO_IMAGES = ["/hero/train-1.png", "/hero/train-2.png", "/hero/train-3.png", "/hero/train-4.png"]
 
 export const TYPES = [
   { id: "all", label: "ВСЁ" },
