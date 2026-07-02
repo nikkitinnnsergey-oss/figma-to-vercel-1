@@ -4,9 +4,33 @@ import type React from "react"
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { Plus, Pencil, Trash2, X, Upload } from "lucide-react"
-import { upload } from "@vercel/blob/client"
 import { MONO, IMPACT, TYPES, type Piece } from "@/lib/pieces-data"
 import { addPiece, updatePiece, deletePiece, addCrew, addArtist } from "@/app/actions/admin"
+
+// Uploads a file through the server (/api/admin-upload) with XHR so we can
+// report real upload progress. Returns the stored blob pathname.
+function uploadViaServer(file: File, onProgress: (pct: number) => void): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open("POST", "/api/admin-upload")
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100))
+    }
+    xhr.onload = () => {
+      try {
+        const res = JSON.parse(xhr.responseText)
+        if (xhr.status >= 200 && xhr.status < 300 && res.pathname) resolve(res.pathname)
+        else reject(new Error(res.error || "Ошибка загрузки"))
+      } catch {
+        reject(new Error("Ошибка загрузки"))
+      }
+    }
+    xhr.onerror = () => reject(new Error("Сетевая ошибка при загрузке"))
+    const fd = new FormData()
+    fd.set("file", file)
+    xhr.send(fd)
+  })
+}
 
 // ---------- Shared modal shell ----------
 function Modal({
@@ -169,12 +193,8 @@ export function AdminAddPieceButton({
       const formData = new FormData(e.currentTarget)
       for (let i = 0; i < files.length; i++) {
         const f = files[i]
-        const blob = await upload(`submissions/admin-${Date.now()}-${f.name}`, f, {
-          access: "private",
-          handleUploadUrl: "/api/upload",
-          onUploadProgress: ({ percentage }) => {
-            setProgress(Math.round(((i + percentage / 100) / files.length) * 100))
-          },
+        const pathname = await uploadViaServer(f, (pct) => {
+          setProgress(Math.round(((i + pct / 100) / files.length) * 100))
         })
         const fd = new FormData()
         for (const key of ["title", "artist", "crew", "year", "type", "location"]) {
@@ -182,7 +202,7 @@ export function AdminAddPieceButton({
         }
         // При нескольких файлах нумеруем название, чтобы работы не сливались.
         if (files.length > 1) fd.set("title", `${formData.get("title")} ${i + 1}`)
-        fd.set("blobPathname", blob.pathname)
+        fd.set("blobPathname", pathname)
         await addPiece(fd)
       }
       setOpen(false)
