@@ -18,10 +18,10 @@ export function AdminContactButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="text-white/40 transition hover:text-lime-400"
+        className="uppercase text-white/40 transition hover:text-lime-400"
         style={{ fontFamily: "'Courier New', monospace", fontSize: 11 }}
       >
-        ADMIN
+        Обратная связь
       </button>
       <FeedbackDialog open={open} onClose={() => setOpen(false)} />
     </>
