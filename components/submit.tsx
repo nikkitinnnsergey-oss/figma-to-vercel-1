@@ -12,6 +12,7 @@ import {
   type MySubmission,
 } from "@/app/actions/public"
 import { upload } from "@vercel/blob/client"
+import { ZoomableImage } from "@/components/zoomable-image"
 import exifr from "exifr"
 
 const MONO = { fontFamily: "'Courier New', monospace" }
@@ -589,15 +590,7 @@ export function Submit() {
               <X className="h-5 w-5" />
             </button>
           </div>
-          <div className="flex flex-1 items-center justify-center overflow-hidden p-4">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={preview.url || "/placeholder.svg"}
-              alt={preview.name}
-              className="max-h-full max-w-full object-contain"
-              onClick={(e) => e.stopPropagation()}
-            />
-          </div>
+          <ZoomableImage src={preview.url || "/placeholder.svg"} alt={preview.name} />
         </div>
       )}
     </section>
