@@ -21,7 +21,7 @@ export default async function HomePage() {
       <Header />
       <Hero />
       <Gallery items={items} isAdmin={!!admin} crewNames={crewNames} artistNames={artistNames} />
-      <Artists items={items} artistNames={artistNames} isAdmin={!!admin} />
+      <Artists items={items} artistNames={artistNames} crewNames={crewNames} isAdmin={!!admin} />
       <Submit />
       <About />
       <Footer />

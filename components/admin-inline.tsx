@@ -98,11 +98,6 @@ function PieceFields({
 }) {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" style={MONO}>
-      <div className="sm:col-span-2">
-        <Field label="Название работы *">
-          <input name="title" required defaultValue={defaults?.title ?? ""} className={inputCls} style={{ fontSize: 13 }} />
-        </Field>
-      </div>
       <Field label="Художник *">
         <input
           name="artist"
@@ -167,11 +162,15 @@ export function AdminAddPieceButton({
   defaultArtist,
   crewOptions,
   artistOptions,
+  variant = "default",
+  label = "ДОБАВИТЬ ФОТО",
 }: {
   defaultCrew?: string
   defaultArtist?: string
   crewOptions: string[]
   artistOptions: string[]
+  variant?: "default" | "overlay"
+  label?: string
 }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -197,11 +196,10 @@ export function AdminAddPieceButton({
           setProgress(Math.round(((i + pct / 100) / files.length) * 100))
         })
         const fd = new FormData()
-        for (const key of ["title", "artist", "crew", "year", "type", "location"]) {
+        // Общие метаданные применяются ко всем загруженным фото сразу.
+        for (const key of ["artist", "crew", "year", "type", "location"]) {
           fd.set(key, (formData.get(key) as string) ?? "")
         }
-        // При нескольких файлах нумеруем название, чтобы работы не сливались.
-        if (files.length > 1) fd.set("title", `${formData.get("title")} ${i + 1}`)
         fd.set("blobPathname", pathname)
         await addPiece(fd)
       }
@@ -218,14 +216,29 @@ export function AdminAddPieceButton({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-2 border border-lime-400 bg-lime-400/10 px-4 py-2 text-lime-400 transition hover:bg-lime-400 hover:text-black"
-        style={{ ...MONO, fontSize: 12, letterSpacing: "0.15em" }}
-      >
-        <Plus className="h-4 w-4" /> ДОБАВИТЬ ФОТО
-      </button>
+      {variant === "overlay" ? (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            setOpen(true)
+          }}
+          className="inline-flex items-center gap-1.5 border border-lime-400/60 bg-black/80 px-3 py-1.5 text-lime-400 backdrop-blur transition hover:bg-lime-400 hover:text-black"
+          style={{ ...MONO, fontSize: 11, letterSpacing: "0.12em" }}
+        >
+          <Plus className="h-3.5 w-3.5" /> {label}
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="inline-flex items-center gap-2 border border-lime-400 bg-lime-400/10 px-4 py-2 text-lime-400 transition hover:bg-lime-400 hover:text-black"
+          style={{ ...MONO, fontSize: 12, letterSpacing: "0.15em" }}
+        >
+          <Plus className="h-4 w-4" /> {label}
+        </button>
+      )}
 
       {open && (
         <Modal title="Добавить фото" onClose={() => !busy && setOpen(false)}>
@@ -246,6 +259,12 @@ export function AdminAddPieceButton({
                 onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
               />
             </label>
+
+            {files.length > 1 && (
+              <p className="text-lime-400/80" style={{ ...MONO, fontSize: 11 }}>
+                {`эти данные применятся ко всем ${files.length} фото`}
+              </p>
+            )}
 
             <PieceFields
               defaults={{ crew: defaultCrew, artist: defaultArtist }}

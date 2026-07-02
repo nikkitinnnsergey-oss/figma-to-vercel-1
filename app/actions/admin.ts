@@ -79,9 +79,12 @@ export async function deleteSubmission(id: number) {
 // ---- Admin adds content directly ----
 export async function addPiece(formData: FormData) {
   await requireAdmin()
-  const title = (formData.get("title") as string)?.trim()
   const artist = (formData.get("artist") as string)?.trim()
-  if (!title || !artist) throw new Error("Название и художник обязательны")
+  if (!artist) throw new Error("Художник обязателен")
+
+  // Title is no longer entered by hand — derive it from the artist name so the
+  // gallery card always has a heading.
+  const title = ((formData.get("title") as string)?.trim() || artist)
 
   // File is uploaded from the browser directly to Blob (client upload); we
   // only receive its pathname here, keeping the payload small.
@@ -112,18 +115,16 @@ export async function deletePiece(id: number) {
   revalidateContent()
 }
 
-// Edit an existing piece's title / metadata (image stays unchanged).
+// Edit an existing piece's metadata (image and title stay unchanged).
 export async function updatePiece(id: number, formData: FormData) {
   await requireAdmin()
-  const title = (formData.get("title") as string)?.trim()
   const artist = (formData.get("artist") as string)?.trim()
-  if (!title || !artist) throw new Error("Название и художник обязательны")
+  if (!artist) throw new Error("Художник обязателен")
 
   const yearRaw = (formData.get("year") as string)?.trim()
   await db
     .update(pieces)
     .set({
-      title,
       artist,
       crew: (formData.get("crew") as string)?.trim() || null,
       year: yearRaw ? Number.parseInt(yearRaw, 10) : null,

@@ -4,15 +4,17 @@ import { useMemo } from "react"
 import Link from "next/link"
 import { PIECES, MONO, IMPACT, type Piece } from "@/lib/pieces-data"
 import { SectionTitle } from "@/components/gallery"
-import { AdminAddCrewTile, AdminAddArtistTile } from "@/components/admin-inline"
+import { AdminAddCrewTile, AdminAddArtistTile, AdminAddPieceButton } from "@/components/admin-inline"
 
 export function Artists({
   items = PIECES,
   artistNames,
+  crewNames = [],
   isAdmin = false,
 }: {
   items?: Piece[]
   artistNames?: string[]
+  crewNames?: string[]
   isAdmin?: boolean
 }) {
   const list = useMemo(() => {
@@ -43,11 +45,22 @@ export function Artists({
             const min = hasYears ? Math.min(...info.years) : 0
             const max = hasYears ? Math.max(...info.years) : 0
             return (
-              <Link
-                key={name}
-                href={`/gallery?artist=${encodeURIComponent(name)}`}
-                className="group relative bg-black p-6 transition hover:bg-zinc-900"
-              >
+              <div key={name} className="group relative bg-black">
+                {isAdmin && (
+                  <div className="absolute right-3 top-3 z-10">
+                    <AdminAddPieceButton
+                      variant="overlay"
+                      label="ФОТО"
+                      defaultArtist={name}
+                      crewOptions={crewNames}
+                      artistOptions={artistNames ?? []}
+                    />
+                  </div>
+                )}
+                <Link
+                  href={`/gallery?artist=${encodeURIComponent(name)}`}
+                  className="block p-6 transition hover:bg-zinc-900"
+                >
                 <div className="flex items-baseline justify-between">
                   <h3
                     className="text-white transition group-hover:text-lime-400"
@@ -71,7 +84,8 @@ export function Artists({
                   </span>
                   <span>{hasYears ? (min === max ? min : `${min}—${max}`) : ""}</span>
                 </div>
-              </Link>
+                </Link>
+              </div>
             )
           })}
           {isAdmin && <AdminAddArtistTile />}
@@ -96,10 +110,12 @@ const FALLBACK_CREWS = ["KGM", "DKS", "CTS", "INTRO", "AGRES", "TK5", "SHADE", "
 export function Crews({
   items = PIECES,
   crewNames,
+  artistNames = [],
   isAdmin = false,
 }: {
   items?: Piece[]
   crewNames?: string[]
+  artistNames?: string[]
   isAdmin?: boolean
 }) {
   const list = useMemo(() => {
@@ -126,11 +142,25 @@ export function Crews({
         <SectionTitle eyebrow="03 / crews" title="Команды" />
         <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
           {list.map(([name, info]) => (
-            <Link
+            <div
               key={name}
-              href={`/gallery?crew=${encodeURIComponent(name)}`}
-              className="group relative block overflow-hidden border border-lime-400/30 bg-black p-8 transition hover:border-lime-400"
+              className="group relative overflow-hidden border border-lime-400/30 bg-black transition hover:border-lime-400"
             >
+              {isAdmin && (
+                <div className="absolute right-3 top-3 z-10">
+                  <AdminAddPieceButton
+                    variant="overlay"
+                    label="ФОТО"
+                    defaultCrew={name}
+                    crewOptions={crewNames ?? []}
+                    artistOptions={artistNames}
+                  />
+                </div>
+              )}
+              <Link
+                href={`/gallery?crew=${encodeURIComponent(name)}`}
+                className="block p-8"
+              >
               <div
                 className="pointer-events-none absolute -right-6 -top-6 text-lime-400/10 transition group-hover:text-lime-400/20"
                 style={{ ...IMPACT, fontSize: 200, lineHeight: 0.8 }}
@@ -161,7 +191,8 @@ export function Crews({
                   СМОТРЕТЬ РАБОТЫ →
                 </div>
               </div>
-            </Link>
+              </Link>
+            </div>
           ))}
           {isAdmin && <AdminAddCrewTile />}
         </div>

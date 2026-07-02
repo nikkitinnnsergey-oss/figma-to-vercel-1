@@ -16,8 +16,8 @@ export default async function ArtistsPage() {
   return (
     <div className="min-h-screen bg-black text-white">
       <Header />
-      <Artists items={items} artistNames={artistNames} isAdmin={!!admin} />
-      <Crews items={items} crewNames={crewNames} isAdmin={!!admin} />
+      <Artists items={items} artistNames={artistNames} crewNames={crewNames} isAdmin={!!admin} />
+      <Crews items={items} crewNames={crewNames} artistNames={artistNames} isAdmin={!!admin} />
       <Footer />
     </div>
   )
