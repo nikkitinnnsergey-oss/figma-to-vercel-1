@@ -94,10 +94,11 @@ export function Footer() {
     <footer className="bg-black">
       <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 px-6 py-10 md:flex-row md:items-center">
         <div
-          className="whitespace-nowrap text-white/40"
+          className="text-white/40"
           style={{ fontFamily: "'Courier New', monospace", fontSize: 11 }}
         >
-          © 2026 GORKY LINE GRAFFITI ARCHIVE · независимый проект · не призываем к порче имущества
+          <div className="whitespace-nowrap">© 2026 GORKY LINE GRAFFITI ARCHIVE</div>
+          <div className="whitespace-nowrap">независимый проект · не призываем к порче имущества</div>
         </div>
         <div
           className="flex w-full justify-end gap-4 text-white/40 md:w-auto md:ml-auto"
