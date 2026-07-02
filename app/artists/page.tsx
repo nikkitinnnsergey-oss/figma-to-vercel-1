@@ -1,17 +1,23 @@
 import { Header } from "@/components/header"
 import { Artists, Crews } from "@/components/artists"
 import { Footer } from "@/components/about"
-import { getGalleryItems } from "@/app/actions/public"
+import { getGalleryItems, getCrewNames, getArtistNames } from "@/app/actions/public"
+import { getAdmin } from "@/lib/require-admin"
 
 export const dynamic = "force-dynamic"
 
 export default async function ArtistsPage() {
-  const items = await getGalleryItems()
+  const [items, crewNames, artistNames, admin] = await Promise.all([
+    getGalleryItems(),
+    getCrewNames(),
+    getArtistNames(),
+    getAdmin(),
+  ])
   return (
     <div className="min-h-screen bg-black text-white">
       <Header />
-      <Artists items={items} />
-      <Crews items={items} />
+      <Artists items={items} artistNames={artistNames} isAdmin={!!admin} />
+      <Crews items={items} crewNames={crewNames} isAdmin={!!admin} />
       <Footer />
     </div>
   )

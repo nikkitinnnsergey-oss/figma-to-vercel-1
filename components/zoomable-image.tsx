@@ -38,7 +38,7 @@ export function ZoomableImage({
     setTy(0)
   }
 
-  const dist = (t: TouchList) => {
+  const dist = (t: React.TouchList) => {
     const dx = t[0].clientX - t[1].clientX
     const dy = t[0].clientY - t[1].clientY
     return Math.hypot(dx, dy)

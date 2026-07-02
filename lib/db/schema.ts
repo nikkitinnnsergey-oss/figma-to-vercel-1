@@ -99,6 +99,19 @@ export const videos = pgTable("videos", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 })
 
+// Curated lists of crews and artists managed by the admin.
+export const crews = pgTable("crews", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+})
+
+export const artists = pgTable("artists", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+})
+
 // Messages from visitors to the admin (question / feedback + optional attachment).
 export const feedback = pgTable("feedback", {
   id: serial("id").primaryKey(),

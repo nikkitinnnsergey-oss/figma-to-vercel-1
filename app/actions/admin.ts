@@ -1,10 +1,19 @@
 "use server"
 
 import { db } from "@/lib/db"
-import { pieces, videos, submissions } from "@/lib/db/schema"
+import { pieces, videos, submissions, crews, artists } from "@/lib/db/schema"
 import { requireAdmin } from "@/lib/require-admin"
 import { desc, eq } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
+
+// Revalidate every page that shows pieces / crews / artists.
+function revalidateContent() {
+  revalidatePath("/")
+  revalidatePath("/gallery")
+  revalidatePath("/crews")
+  revalidatePath("/artists")
+  revalidatePath("/admin")
+}
 
 // ---- Submissions moderation ----
 export async function listSubmissions(status?: "pending" | "approved" | "rejected") {
@@ -94,16 +103,64 @@ export async function addPiece(formData: FormData) {
     imageUrl,
     note: (formData.get("note") as string)?.trim() || null,
   })
-  revalidatePath("/admin")
-  revalidatePath("/gallery")
-  revalidatePath("/")
+  revalidateContent()
 }
 
 export async function deletePiece(id: number) {
   await requireAdmin()
   await db.delete(pieces).where(eq(pieces.id, id))
-  revalidatePath("/admin")
-  revalidatePath("/gallery")
+  revalidateContent()
+}
+
+// Edit an existing piece's title / metadata (image stays unchanged).
+export async function updatePiece(id: number, formData: FormData) {
+  await requireAdmin()
+  const title = (formData.get("title") as string)?.trim()
+  const artist = (formData.get("artist") as string)?.trim()
+  if (!title || !artist) throw new Error("Название и художник обязательны")
+
+  const yearRaw = (formData.get("year") as string)?.trim()
+  await db
+    .update(pieces)
+    .set({
+      title,
+      artist,
+      crew: (formData.get("crew") as string)?.trim() || null,
+      year: yearRaw ? Number.parseInt(yearRaw, 10) : null,
+      type: (formData.get("type") as string) || "train",
+      location: (formData.get("location") as string)?.trim() || null,
+    })
+    .where(eq(pieces.id, id))
+  revalidateContent()
+}
+
+// ---- Crews & artists directories ----
+export async function addCrew(name: string) {
+  await requireAdmin()
+  const trimmed = name?.trim()
+  if (!trimmed) throw new Error("Введите название команды")
+  await db.insert(crews).values({ name: trimmed }).onConflictDoNothing()
+  revalidateContent()
+}
+
+export async function deleteCrew(id: number) {
+  await requireAdmin()
+  await db.delete(crews).where(eq(crews.id, id))
+  revalidateContent()
+}
+
+export async function addArtist(name: string) {
+  await requireAdmin()
+  const trimmed = name?.trim()
+  if (!trimmed) throw new Error("Введите имя художника")
+  await db.insert(artists).values({ name: trimmed }).onConflictDoNothing()
+  revalidateContent()
+}
+
+export async function deleteArtist(id: number) {
+  await requireAdmin()
+  await db.delete(artists).where(eq(artists.id, id))
+  revalidateContent()
 }
 
 export async function addVideo(formData: FormData) {

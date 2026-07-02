@@ -1,7 +1,7 @@
 "use server"
 
 import { db } from "@/lib/db"
-import { pieces, videos, submissions } from "@/lib/db/schema"
+import { pieces, videos, submissions, crews, artists } from "@/lib/db/schema"
 import { desc, eq, and, or, inArray, sql } from "drizzle-orm"
 import { del } from "@vercel/blob"
 import { randomUUID } from "crypto"
@@ -31,6 +31,30 @@ export async function getGalleryItems(): Promise<Piece[]> {
     type: p.type,
     image: p.imageUrl,
   }))
+}
+
+// Union of the curated crews table + crews mentioned on published pieces.
+export async function getCrewNames(): Promise<string[]> {
+  const [curated, fromPieces] = await Promise.all([
+    db.select({ name: crews.name }).from(crews),
+    db.selectDistinct({ name: pieces.crew }).from(pieces),
+  ])
+  const set = new Set<string>()
+  curated.forEach((c) => c.name && set.add(c.name))
+  fromPieces.forEach((p) => p.name && p.name !== "—" && set.add(p.name))
+  return Array.from(set).sort((a, b) => a.localeCompare(b, "ru"))
+}
+
+// Union of the curated artists table + artists on published pieces.
+export async function getArtistNames(): Promise<string[]> {
+  const [curated, fromPieces] = await Promise.all([
+    db.select({ name: artists.name }).from(artists),
+    db.selectDistinct({ name: pieces.artist }).from(pieces),
+  ])
+  const set = new Set<string>()
+  curated.forEach((a) => a.name && set.add(a.name))
+  fromPieces.forEach((p) => p.name && p.name !== "—" && set.add(p.name))
+  return Array.from(set).sort((a, b) => a.localeCompare(b, "ru"))
 }
 
 export async function getVideoItems(): Promise<Video[]> {

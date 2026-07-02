@@ -1,9 +1,11 @@
 "use client"
 
+import type React from "react"
 import { useMemo, useState, useEffect } from "react"
 import { Filter, X } from "lucide-react"
 import { PIECES, TYPES, MONO, IMPACT, type Piece } from "@/lib/pieces-data"
 import { ZoomableImage } from "@/components/zoomable-image"
+import { AdminAddPieceButton, AdminPieceControls } from "@/components/admin-inline"
 
 type Sort = "year-desc" | "year-asc" | "artist" | "crew"
 
@@ -11,10 +13,16 @@ export function Gallery({
   items = PIECES,
   initialCrew,
   initialArtist,
+  isAdmin = false,
+  crewNames = [],
+  artistNames = [],
 }: {
   items?: Piece[]
   initialCrew?: string
   initialArtist?: string
+  isAdmin?: boolean
+  crewNames?: string[]
+  artistNames?: string[]
 }) {
   const [artist, setArtist] = useState<string>(initialArtist ?? "all")
   const [crew, setCrew] = useState<string>(initialCrew ?? "all")
@@ -69,6 +77,17 @@ export function Gallery({
 
         <SectionTitle eyebrow="01 / архив" title="Галерея" />
 
+        {isAdmin && (
+          <div className="mt-6">
+            <AdminAddPieceButton
+              defaultCrew={crew !== "all" ? crew : initialCrew}
+              defaultArtist={artist !== "all" ? artist : initialArtist}
+              crewOptions={crewNames}
+              artistOptions={artistNames}
+            />
+          </div>
+        )}
+
         <div className="mt-10 flex flex-wrap gap-2">
           {TYPES.map((t) => (
             <button
@@ -110,7 +129,14 @@ export function Gallery({
 
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((p) => (
-            <PieceCard key={p.id} piece={p} onOpen={() => setSelected(p)} />
+            <PieceCard
+              key={p.id}
+              piece={p}
+              onOpen={() => setSelected(p)}
+              adminControls={
+                isAdmin ? <AdminPieceControls piece={p} crewOptions={crewNames} artistOptions={artistNames} /> : null
+              }
+            />
           ))}
         </div>
         {filtered.length === 0 && (
@@ -172,12 +198,21 @@ function Lightbox({ piece, onClose }: { piece: Piece; onClose: () => void }) {
   )
 }
 
-function PieceCard({ piece, onOpen }: { piece: Piece; onOpen: () => void }) {
+function PieceCard({
+  piece,
+  onOpen,
+  adminControls,
+}: {
+  piece: Piece
+  onOpen: () => void
+  adminControls?: React.ReactNode
+}) {
   return (
     <article
       onClick={onOpen}
       className="group relative cursor-pointer overflow-hidden border border-white/10 bg-black transition hover:border-lime-400/60"
     >
+      {adminControls}
       <div className="relative aspect-[4/3] overflow-hidden">
         <img
           src={piece.image || "/placeholder.svg"}

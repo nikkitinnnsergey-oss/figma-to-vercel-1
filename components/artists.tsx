@@ -4,10 +4,23 @@ import { useMemo } from "react"
 import Link from "next/link"
 import { PIECES, MONO, IMPACT, type Piece } from "@/lib/pieces-data"
 import { SectionTitle } from "@/components/gallery"
+import { AdminAddCrewTile, AdminAddArtistTile } from "@/components/admin-inline"
 
-export function Artists({ items = PIECES }: { items?: Piece[] }) {
+export function Artists({
+  items = PIECES,
+  artistNames,
+  isAdmin = false,
+}: {
+  items?: Piece[]
+  artistNames?: string[]
+  isAdmin?: boolean
+}) {
   const list = useMemo(() => {
     const map = new Map<string, { count: number; crews: Set<string>; years: number[] }>()
+    // Курируемые художники из БД показываются даже без работ.
+    ;(artistNames ?? []).forEach((name) => {
+      map.set(name, { count: 0, crews: new Set<string>(), years: [] })
+    })
     items.forEach((p) => {
       const e = map.get(p.artist) ?? { count: 0, crews: new Set<string>(), years: [] }
       e.count++
@@ -18,7 +31,7 @@ export function Artists({ items = PIECES }: { items?: Piece[] }) {
     return Array.from(map.entries())
       .sort((a, b) => a[0].localeCompare(b[0], "ru"))
       .slice(0, 9)
-  }, [items])
+  }, [items, artistNames])
 
   return (
     <section id="artists" className="border-b border-lime-400/20 bg-black">
@@ -26,8 +39,9 @@ export function Artists({ items = PIECES }: { items?: Piece[] }) {
         <SectionTitle eyebrow="02 / writers" title="Художники" />
         <div className="mt-10 grid grid-cols-1 gap-px bg-white/10 sm:grid-cols-2 lg:grid-cols-3">
           {list.map(([name, info]) => {
-            const min = Math.min(...info.years)
-            const max = Math.max(...info.years)
+            const hasYears = info.years.length > 0
+            const min = hasYears ? Math.min(...info.years) : 0
+            const max = hasYears ? Math.max(...info.years) : 0
             return (
               <Link
                 key={name}
@@ -47,7 +61,7 @@ export function Artists({ items = PIECES }: { items?: Piece[] }) {
                 </div>
                 <div className="mt-3 flex items-center justify-between text-white/50" style={{ ...MONO, fontSize: 12 }}>
                   <span>
-                    crew:{" "}
+                    {info.crews.size > 0 && "crew: "}
                     {Array.from(info.crews).map((c, i) => (
                       <span key={c}>
                         {i > 0 && <span className="text-white/30"> · </span>}
@@ -55,11 +69,12 @@ export function Artists({ items = PIECES }: { items?: Piece[] }) {
                       </span>
                     ))}
                   </span>
-                  <span>{min === max ? min : `${min}—${max}`}</span>
+                  <span>{hasYears ? (min === max ? min : `${min}—${max}`) : ""}</span>
                 </div>
               </Link>
             )
           })}
+          {isAdmin && <AdminAddArtistTile />}
         </div>
         <div className="mt-12 flex justify-center">
           <Link
@@ -75,14 +90,23 @@ export function Artists({ items = PIECES }: { items?: Piece[] }) {
   )
 }
 
-// Команды, которые всегда показываются в списке, даже если работ пока нет.
-const FIXED_CREWS = ["KGM", "DKS", "CTS", "INTRO", "AGRES", "TK5", "SHADE", "SAR", "NOWE", "WSK", "NOMS"]
+// Запасной список команд на случай, если БД недоступна.
+const FALLBACK_CREWS = ["KGM", "DKS", "CTS", "INTRO", "AGRES", "TK5", "SHADE", "SAR", "NOWE", "WSK", "NOMS"]
 
-export function Crews({ items = PIECES }: { items?: Piece[] }) {
+export function Crews({
+  items = PIECES,
+  crewNames,
+  isAdmin = false,
+}: {
+  items?: Piece[]
+  crewNames?: string[]
+  isAdmin?: boolean
+}) {
   const list = useMemo(() => {
     const map = new Map<string, { count: number; artists: Set<string>; years: number[] }>()
-    // Сначала добавляем фиксированные команды с нулевыми счётчиками.
-    FIXED_CREWS.forEach((name) => {
+    // Сначала добавляем курируемые команды (из БД) с нулевыми счётчиками.
+    const fixed = crewNames && crewNames.length > 0 ? crewNames : FALLBACK_CREWS
+    fixed.forEach((name) => {
       map.set(name, { count: 0, artists: new Set<string>(), years: [] })
     })
     items.forEach((p) => {
@@ -94,7 +118,7 @@ export function Crews({ items = PIECES }: { items?: Piece[] }) {
       map.set(p.crew, e)
     })
     return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0], "ru"))
-  }, [items])
+  }, [items, crewNames])
 
   return (
     <section id="crews" className="border-b border-lime-400/20 bg-zinc-950">
@@ -139,6 +163,7 @@ export function Crews({ items = PIECES }: { items?: Piece[] }) {
               </div>
             </Link>
           ))}
+          {isAdmin && <AdminAddCrewTile />}
         </div>
       </div>
     </section>
