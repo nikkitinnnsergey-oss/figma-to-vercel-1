@@ -279,7 +279,7 @@ export function Submit() {
           ваш материал.
         </p>
         <p
-          className="mt-3 inline-block max-w-2xl rounded bg-white/5 px-3 py-1.5 text-amber-400/50"
+          className="mt-3 inline-block max-w-2xl rounded bg-white/5 px-3 py-1.5 text-amber-400/30"
           style={{ ...MONO, fontSize: 12 }}
         >
           Принимаются работы, сделанные только на горьковском направлении.
