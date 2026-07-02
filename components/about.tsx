@@ -98,8 +98,9 @@ export function Footer() {
           style={{ fontFamily: "'Courier New', monospace", fontSize: 11 }}
         >
           <div className="whitespace-nowrap">© 2026 GORKY LINE GRAFFITI ARCHIVE</div>
-          <div className="whitespace-nowrap">независимый проект</div>
-          <div className="whitespace-nowrap">не призываем к порче имущества</div>
+          <div>
+            <span className="whitespace-nowrap">независимый проект • не призываем к порче</span> имущества
+          </div>
         </div>
         <div
           className="flex w-full justify-end gap-4 text-white/40 md:w-auto md:ml-auto"
