@@ -76,7 +76,7 @@ export function Artists({ items = PIECES }: { items?: Piece[] }) {
 }
 
 // Команды, которые всегда показываются в списке, даже если работ пока нет.
-const FIXED_CREWS = ["KGM", "DKS", "CTS", "INTRO", "AGRES", "TK5", "SHADE"]
+const FIXED_CREWS = ["KGM", "DKS", "CTS", "INTRO", "AGRES", "TK5", "SHADE", "SAR", "NOWE", "WSK", "NOMS"]
 
 export function Crews({ items = PIECES }: { items?: Piece[] }) {
   const list = useMemo(() => {
