@@ -162,7 +162,7 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 rows={5}
-                placeholder="Ваш вопрос или отзыв..."
+                placeholder="Ваши пожелания ..."
                 className="resize-none border border-white/20 bg-black px-3 py-2 text-white placeholder:text-white/25 focus:border-lime-400 focus:outline-none"
                 style={{ fontSize: 13 }}
               />
