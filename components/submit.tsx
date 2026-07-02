@@ -277,7 +277,7 @@ export function Submit() {
           Есть чем поделиться? Залейте фото или приложите ссылку на YouTube / Vimeo / Яндекс.Диск — после модерации мы
           опубликуем ваш материал.
         </p>
-        <p className="mt-3 max-w-2xl text-amber-400/80" style={{ ...MONO, fontSize: 12 }}>
+        <p className="mt-3 max-w-2xl text-amber-400/70" style={{ ...MONO, fontSize: 12 }}>
           Принимаются работы, сделанные только на горьковском направлении.
         </p>
 
