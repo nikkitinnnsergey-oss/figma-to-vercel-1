@@ -70,6 +70,7 @@ export function Submit() {
   const [preparing, setPreparing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState(0)
+  const [preview, setPreview] = useState<{ url: string; name: string } | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
@@ -378,8 +379,15 @@ export function Submit() {
                   <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5">
                     {files.map((f) => (
                       <div key={f.key} className="group relative aspect-square overflow-hidden border border-white/10 bg-black">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={f.previewUrl || "/placeholder.svg"} alt={f.originalName} className="h-full w-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => setPreview({ url: f.previewUrl, name: f.originalName })}
+                          className="block h-full w-full cursor-zoom-in"
+                          aria-label={`Открыть превью ${f.originalName}`}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={f.previewUrl || "/placeholder.svg"} alt={f.originalName} className="h-full w-full object-cover" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => removeFile(f.key)}
@@ -558,6 +566,38 @@ export function Submit() {
           <button onClick={() => setToast(null)} className="ml-2 text-white/40 hover:text-white" aria-label="Закрыть">
             <X className="h-4 w-4" />
           </button>
+        </div>
+      )}
+
+      {preview && (
+        <div
+          className="fixed inset-0 z-50 flex flex-col bg-black/95"
+          role="dialog"
+          aria-modal="true"
+          aria-label={preview.name}
+          onClick={() => setPreview(null)}
+        >
+          <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
+            <span className="truncate text-white/70" style={{ ...MONO, fontSize: 12 }}>
+              {preview.name}
+            </span>
+            <button
+              onClick={() => setPreview(null)}
+              aria-label="Закрыть"
+              className="ml-4 flex h-10 w-10 shrink-0 items-center justify-center border border-white/20 text-white transition hover:border-lime-400 hover:text-lime-400"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+          <div className="flex flex-1 items-center justify-center overflow-hidden p-4">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={preview.url || "/placeholder.svg"}
+              alt={preview.name}
+              className="max-h-full max-w-full object-contain"
+              onClick={(e) => e.stopPropagation()}
+            />
+          </div>
         </div>
       )}
     </section>
