@@ -18,7 +18,7 @@ export function AdminContactButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="rounded border border-white/10 bg-white/10 px-3 py-1.5 uppercase text-white/70 transition hover:border-lime-400/40 hover:bg-white/15 hover:text-lime-400"
+        className="rounded bg-white/[0.06] px-3 py-1.5 uppercase text-white/60 transition hover:bg-white/10 hover:text-lime-400"
         style={{ fontFamily: "'Courier New', monospace", fontSize: 11 }}
       >
         Обратная связь
