@@ -98,3 +98,14 @@ export const videos = pgTable("videos", {
   thumbnail: text("thumbnail"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 })
+
+// Messages from visitors to the admin (question / feedback + optional attachment).
+export const feedback = pgTable("feedback", {
+  id: serial("id").primaryKey(),
+  message: text("message").notNull(),
+  contact: text("contact"),
+  attachmentUrl: text("attachment_url"),
+  attachmentName: text("attachment_name"),
+  status: text("status").notNull().default("new"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+})

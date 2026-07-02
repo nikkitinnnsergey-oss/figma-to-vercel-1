@@ -1,4 +1,5 @@
 import { SectionTitle } from "./gallery"
+import { AdminContactButton } from "./feedback-dialog"
 
 const STATIONS = [
   "Москва-Курская",
@@ -102,18 +103,7 @@ export function Footer() {
           className="flex gap-4 text-white/40"
           style={{ fontFamily: "'Courier New', monospace", fontSize: 11 }}
         >
-          <a href="#" className="hover:text-lime-400">
-            TELEGRAM
-          </a>
-          <a href="#" className="hover:text-lime-400">
-            INSTAGRAM
-          </a>
-          <a href="#" className="hover:text-lime-400">
-            VK
-          </a>
-          <a href="/admin" className="text-white/20 hover:text-lime-400">
-            ADMIN
-          </a>
+          <AdminContactButton />
         </div>
       </div>
     </footer>

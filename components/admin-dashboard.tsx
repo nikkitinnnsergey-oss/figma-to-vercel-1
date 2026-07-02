@@ -13,6 +13,7 @@ import {
   deletePiece,
   deleteVideo,
 } from "@/app/actions/admin"
+import { markFeedbackRead, deleteFeedback } from "@/app/actions/feedback"
 
 const MONO = { fontFamily: "'Courier New', monospace" }
 const IMPACT = { fontFamily: "'Impact', 'Arial Black', sans-serif" }
@@ -96,25 +97,37 @@ type Piece = {
   meta?: string | null
 }
 type Video = { id: number; title: string; author: string; platform: string; url: string }
+type Feedback = {
+  id: number
+  message: string
+  contact: string | null
+  attachmentUrl: string | null
+  attachmentName: string | null
+  status: string
+  createdAt: Date | string
+}
 
-type Tab = "pending" | "add" | "content"
+type Tab = "pending" | "add" | "content" | "feedback"
 
 export function AdminDashboard({
   admin,
   subs,
   pieces,
   videos,
+  feedback = [],
 }: {
   admin: { name: string; email: string }
   subs: Sub[]
   pieces: Piece[]
   videos: Video[]
+  feedback?: Feedback[]
 }) {
   const router = useRouter()
   const [tab, setTab] = useState<Tab>("pending")
   const [isPending, startTransition] = useTransition()
   const [preview, setPreview] = useState<Sub | null>(null)
   const pending = subs.filter((s) => s.status === "pending")
+  const unreadFeedback = feedback.filter((f) => f.status === "new").length
 
   function run(fn: () => Promise<unknown>) {
     startTransition(async () => {
@@ -163,6 +176,9 @@ export function AdminDashboard({
         </TabBtn>
         <TabBtn active={tab === "content"} onClick={() => setTab("content")}>
           КОНТЕНТ ({pieces.length + videos.length})
+        </TabBtn>
+        <TabBtn active={tab === "feedback"} onClick={() => setTab("feedback")}>
+          ОБРАЩЕНИЯ ({unreadFeedback})
         </TabBtn>
       </div>
 
@@ -314,6 +330,67 @@ export function AdminDashboard({
             </div>
           </div>
         )}
+
+        {tab === "feedback" && (
+          <div className="space-y-4">
+            {feedback.length === 0 && (
+              <p className="text-white/40" style={MONO}>
+                Обращений пока нет.
+              </p>
+            )}
+            {feedback.map((f) => (
+              <div
+                key={f.id}
+                className={`border p-4 ${f.status === "new" ? "border-lime-400/40" : "border-white/15"}`}
+                style={MONO}
+              >
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-white/40" style={{ fontSize: 11 }}>
+                  <span>
+                    {new Date(f.createdAt).toLocaleString("ru-RU")}
+                    {f.status === "new" && <span className="ml-2 bg-lime-400/20 px-2 py-0.5 text-lime-400">НОВОЕ</span>}
+                  </span>
+                  <div className="flex gap-2">
+                    {f.status === "new" && (
+                      <button
+                        disabled={isPending}
+                        onClick={() => run(() => markFeedbackRead(f.id))}
+                        className="border border-white/20 px-3 py-1 hover:border-lime-400 hover:text-lime-400 disabled:opacity-50"
+                        style={{ fontSize: 10 }}
+                      >
+                        ПРОЧИТАНО
+                      </button>
+                    )}
+                    <button
+                      disabled={isPending}
+                      onClick={() => run(() => deleteFeedback(f.id))}
+                      className="border border-white/20 px-3 py-1 hover:border-red-500 hover:text-red-400 disabled:opacity-50"
+                      style={{ fontSize: 10 }}
+                    >
+                      УДАЛИТЬ
+                    </button>
+                  </div>
+                </div>
+                <p className="whitespace-pre-wrap text-white/90" style={{ fontSize: 13 }}>
+                  {f.message}
+                </p>
+                {f.contact && (
+                  <p className="mt-2 text-white/50" style={{ fontSize: 12 }}>
+                    контакт: <span className="text-lime-400">{f.contact}</span>
+                  </p>
+                )}
+                {f.attachmentUrl && (
+                  <a
+                    href={`${f.attachmentUrl}&download=1`}
+                    className="mt-2 inline-block text-lime-400 hover:underline"
+                    style={{ fontSize: 12 }}
+                  >
+                    вложение: {f.attachmentName || "скачать файл"}
+                  </a>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </main>
 
       {preview && preview.imageUrl && (
@@ -361,7 +438,7 @@ function Lightbox({ sub, onClose }: { sub: Sub; onClose: () => void }) {
     ["Размер файла", meta.fileSize ? formatBytes(meta.fileSize) : null],
     ["Формат", meta.mimeType ?? null],
     ["Разрешение", meta.width && meta.height ? `${meta.width} × ${meta.height} px` : null],
-    ["Дата съёмки", meta.dateTaken ? new Date(meta.dateTaken).toLocaleString("ru-RU") : null],
+    ["Дата ��ъёмки", meta.dateTaken ? new Date(meta.dateTaken).toLocaleString("ru-RU") : null],
     ["Камера", [meta.cameraMake, meta.cameraModel].filter(Boolean).join(" ") || null],
     ["Объектив", meta.lens ?? null],
     ["ISO", meta.iso != null ? String(meta.iso) : null],
