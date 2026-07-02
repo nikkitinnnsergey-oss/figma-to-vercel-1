@@ -47,11 +47,29 @@ function writeRefs(refs: Ref[]) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(refs))
 }
 
+// A small circular loading icon. Fills up like a ring when a numeric value is
+// given (upload progress), otherwise spins indeterminately.
+function ProgressRing({ value }: { value: number | null }) {
+  if (value === null) {
+    return <span className="h-4 w-4 animate-spin rounded-full border-2 border-black/30 border-t-black" aria-hidden />
+  }
+  return (
+    <span
+      className="relative h-4 w-4 shrink-0 rounded-full"
+      style={{ background: `conic-gradient(currentColor ${value * 3.6}deg, rgba(0,0,0,0.2) 0deg)` }}
+      aria-hidden
+    >
+      <span className="absolute inset-[3px] rounded-full bg-lime-400" />
+    </span>
+  )
+}
+
 export function Submit() {
   const [mode, setMode] = useState<"photo" | "video">("photo")
   const [files, setFiles] = useState<Prepared[]>([])
   const [preparing, setPreparing] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [progress, setProgress] = useState(0)
   const [msg, setMsg] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
@@ -205,6 +223,7 @@ export function Submit() {
 
   async function action(formData: FormData) {
     setBusy(true)
+    setProgress(0)
     setMsg(null)
     setError(null)
     try {
@@ -229,6 +248,10 @@ export function Submit() {
           const blob = await upload(`submissions/${f.uploadFile.name}`, f.uploadFile, {
             access: "private",
             handleUploadUrl: "/api/upload",
+            // Aggregate progress across all files: completed files + current file's fraction.
+            onUploadProgress: ({ percentage }) => {
+              setProgress(Math.round(((i + percentage / 100) / files.length) * 100))
+            },
           })
           const res = await createSubmission({
             kind: "photo",
@@ -266,6 +289,7 @@ export function Submit() {
       setError(e instanceof Error ? e.message : "Ошибка отправки")
     } finally {
       setBusy(false)
+      setProgress(0)
     }
   }
 
@@ -436,10 +460,27 @@ export function Submit() {
             <button
               type="submit"
               disabled={busy || preparing}
-              className="w-full bg-lime-400 px-6 py-3 text-black transition hover:bg-lime-300 disabled:opacity-50"
+              className="relative w-full overflow-hidden bg-lime-400 px-6 py-3 text-black transition hover:bg-lime-300 disabled:cursor-not-allowed"
               style={{ ...MONO, letterSpacing: "0.2em" }}
             >
-              {busy ? "ОТПРАВКА..." : preparing ? "ОБРАБОТКА..." : "ОТПРАВИТЬ НА МОДЕРАЦИЮ"}
+              <span className="relative z-10 flex items-center justify-center gap-3">
+                {(busy || preparing) && <ProgressRing value={busy && mode === "photo" ? progress : null} />}
+                {busy
+                  ? mode === "photo"
+                    ? `ЗАГРУЗКА ${progress}%`
+                    : "ОТПРАВКА..."
+                  : preparing
+                    ? "ОБРАБОТКА..."
+                    : "ОТПРАВИТЬ НА МОДЕРАЦИЮ"}
+              </span>
+              {busy && mode === "photo" && (
+                <span className="absolute inset-x-0 bottom-0 h-1 bg-black/20" aria-hidden>
+                  <span
+                    className="block h-full bg-black"
+                    style={{ width: `${progress}%`, transition: "width 0.2s ease-out" }}
+                  />
+                </span>
+              )}
             </button>
             {msg && (
               <p className="border border-lime-400/40 bg-lime-400/10 px-3 py-2 text-lime-400" style={{ ...MONO, fontSize: 12 }}>
