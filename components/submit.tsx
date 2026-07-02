@@ -274,10 +274,14 @@ export function Submit() {
       <div className="mx-auto max-w-7xl px-6 py-20">
         <SectionTitle eyebrow="05 / contribute" title="Загрузить" />
         <p className="mt-4 max-w-2xl text-white/60" style={MONO}>
-          Есть чем поделиться? Залейте фото или приложите ссылку на YouTube / Vimeo / Яндекс.Диск — после модерации мы
-          опубликуем ваш материал.
+          Есть чем поделиться? Залейте фото или приложите ссылку на{" "}
+          <span style={{ fontFamily: "monospace" }}>YouTube / Vimeo / Яндекс.Диск</span> — после модерации мы опубликуем
+          ваш материал.
         </p>
-        <p className="mt-3 max-w-2xl text-amber-400/70" style={{ ...MONO, fontSize: 12 }}>
+        <p
+          className="mt-3 inline-block max-w-2xl rounded bg-white/5 px-3 py-1.5 text-amber-400/50"
+          style={{ ...MONO, fontSize: 12 }}
+        >
           Принимаются работы, сделанные только на горьковском направлении.
         </p>
 
