@@ -12,7 +12,10 @@ import {
   addVideo,
   deletePiece,
   deleteVideo,
+  publishDraft,
+  deleteDraft,
 } from "@/app/actions/admin"
+import { TYPES } from "@/lib/pieces-data"
 import { markFeedbackRead, deleteFeedback } from "@/app/actions/feedback"
 
 const MONO = { fontFamily: "'Courier New', monospace" }
@@ -107,7 +110,22 @@ type Feedback = {
   createdAt: Date | string
 }
 
-type Tab = "pending" | "add" | "content" | "feedback"
+type Draft = {
+  id: number
+  artist: string
+  crew: string
+  year: string
+  type: string
+  location: string
+  imageUrl: string
+}
+
+type Tab = "pending" | "drafts" | "add" | "content" | "feedback"
+
+// Human-readable label for a piece type id.
+function typeLabel(id: string) {
+  return TYPES.find((t) => t.id === id)?.label ?? id
+}
 
 export function AdminDashboard({
   admin,
@@ -115,12 +133,14 @@ export function AdminDashboard({
   pieces,
   videos,
   feedback = [],
+  drafts = [],
 }: {
   admin: { name: string; email: string }
   subs: Sub[]
   pieces: Piece[]
   videos: Video[]
   feedback?: Feedback[]
+  drafts?: Draft[]
 }) {
   const router = useRouter()
   const [tab, setTab] = useState<Tab>("pending")
@@ -170,6 +190,9 @@ export function AdminDashboard({
       <div className="flex flex-wrap gap-2 border-b border-white/10 px-6 py-4">
         <TabBtn active={tab === "pending"} onClick={() => setTab("pending")}>
           НА МОДЕРАЦИИ ({pending.length})
+        </TabBtn>
+        <TabBtn active={tab === "drafts"} onClick={() => setTab("drafts")}>
+          ЧЕРНОВИКИ ({drafts.length})
         </TabBtn>
         <TabBtn active={tab === "add"} onClick={() => setTab("add")}>
           ДОБАВИТЬ
@@ -251,6 +274,77 @@ export function AdminDashboard({
                 </div>
               </div>
             ))}
+          </div>
+        )}
+
+        {tab === "drafts" && (
+          <div className="space-y-4">
+            <p className="text-white/40" style={{ ...MONO, fontSize: 12 }}>
+              Фото, загруженные, но не опубликованные до конца. Их можно доопубликовать или удалить.
+            </p>
+            {drafts.length === 0 && (
+              <p className="text-white/40" style={MONO}>
+                Незавершённых загрузок нет.
+              </p>
+            )}
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {drafts.map((d) => {
+                const info = [d.artist, d.crew, d.year, typeLabel(d.type), d.location].filter(Boolean).join(" · ")
+                return (
+                  <div key={d.id} className="grid grid-cols-[120px_1fr] gap-3 border border-white/15 p-3">
+                    <div className="relative aspect-square overflow-hidden border border-white/10 bg-zinc-900">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={d.imageUrl || "/placeholder.svg"}
+                        alt={d.artist || "черновик"}
+                        crossOrigin="anonymous"
+                        className="h-full w-full object-cover"
+                      />
+                      <span
+                        className="absolute left-1 top-1 bg-black/70 px-1.5 text-lime-400"
+                        style={{ ...MONO, fontSize: 9, letterSpacing: "0.1em" }}
+                      >
+                        ЧЕРНОВИК
+                      </span>
+                    </div>
+                    <div className="flex flex-col justify-between gap-2" style={MONO}>
+                      <div>
+                        <div className="text-white" style={{ fontSize: 13 }}>
+                          {d.artist || <span className="text-yellow-400">без художника</span>}
+                        </div>
+                        <div className="mt-1 text-white/50" style={{ fontSize: 11 }}>
+                          {info || "нет данных"}
+                        </div>
+                        {!d.artist && (
+                          <p className="mt-1 text-yellow-400/80" style={{ fontSize: 10 }}>
+                            укажите художника, чтобы опубликовать
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          disabled={isPending || !d.artist}
+                          onClick={() => run(() => publishDraft(d.id))}
+                          className="flex-1 bg-lime-400 px-3 py-2 text-black hover:bg-lime-300 disabled:cursor-not-allowed disabled:opacity-40"
+                          style={{ fontSize: 11 }}
+                          title={d.artist ? "Опубликовать" : "Сначала укажите художника в окне загрузки"}
+                        >
+                          ОПУБЛИКОВАТЬ
+                        </button>
+                        <button
+                          disabled={isPending}
+                          onClick={() => run(() => deleteDraft(d.id))}
+                          className="border border-white/20 px-3 py-2 hover:border-red-500 hover:text-red-400 disabled:opacity-50"
+                          style={{ fontSize: 11 }}
+                        >
+                          УДАЛИТЬ
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
           </div>
         )}
 

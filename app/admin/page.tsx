@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 import { getAdmin } from "@/lib/require-admin"
-import { listSubmissions } from "@/app/actions/admin"
+import { listSubmissions, listDrafts } from "@/app/actions/admin"
 import { listFeedback } from "@/app/actions/feedback"
 import { getPieces, getVideos } from "@/app/actions/public"
 import { AdminDashboard } from "@/components/admin-dashboard"
@@ -11,11 +11,12 @@ export default async function AdminPage() {
   const admin = await getAdmin()
   if (!admin) redirect("/admin/sign-in")
 
-  const [subs, pieces, videos, feedback] = await Promise.all([
+  const [subs, pieces, videos, feedback, drafts] = await Promise.all([
     listSubmissions(),
     getPieces(),
     getVideos(),
     listFeedback(),
+    listDrafts(),
   ])
 
   return (
@@ -25,6 +26,7 @@ export default async function AdminPage() {
       pieces={pieces}
       videos={videos}
       feedback={feedback}
+      drafts={drafts}
     />
   )
 }
