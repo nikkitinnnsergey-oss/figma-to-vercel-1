@@ -39,6 +39,11 @@ export function Artists({
     <section id="artists" className="border-b border-lime-400/20 bg-black">
       <div className="mx-auto max-w-7xl px-6 py-20">
         <SectionTitle eyebrow="02 / writers" title="Художники" />
+        {isAdmin && (
+          <div className="mt-6">
+            <AdminAddPieceButton crewOptions={crewNames} artistOptions={artistNames ?? []} />
+          </div>
+        )}
         <div className="mt-10 grid grid-cols-1 gap-px bg-white/10 sm:grid-cols-2 lg:grid-cols-3">
           {list.map(([name, info]) => {
             const hasYears = info.years.length > 0
@@ -140,6 +145,11 @@ export function Crews({
     <section id="crews" className="border-b border-lime-400/20 bg-zinc-950">
       <div className="mx-auto max-w-7xl px-6 py-20">
         <SectionTitle eyebrow="03 / crews" title="Команды" />
+        {isAdmin && (
+          <div className="mt-6">
+            <AdminAddPieceButton crewOptions={crewNames ?? []} artistOptions={artistNames} />
+          </div>
+        )}
         <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
           {list.map(([name, info]) => (
             <div

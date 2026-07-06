@@ -13,6 +13,7 @@ import {
 } from "@/app/actions/public"
 import { upload } from "@vercel/blob/client"
 import { ZoomableImage } from "@/components/zoomable-image"
+import { AdminAddPieceButton } from "@/components/admin-inline"
 import exifr from "exifr"
 
 const MONO = { fontFamily: "'Courier New', monospace" }
@@ -65,7 +66,15 @@ function ProgressRing({ value }: { value: number | null }) {
   )
 }
 
-export function Submit() {
+export function Submit({
+  isAdmin = false,
+  crewNames = [],
+  artistNames = [],
+}: {
+  isAdmin?: boolean
+  crewNames?: string[]
+  artistNames?: string[]
+} = {}) {
   const [mode, setMode] = useState<"photo" | "video">("photo")
   const [files, setFiles] = useState<Prepared[]>([])
   const [preparing, setPreparing] = useState(false)
@@ -310,6 +319,20 @@ export function Submit() {
         >
           Принимаются работы, сделанные только на горьковском направлении.
         </p>
+
+        {isAdmin && (
+          <div className="mt-8 border border-lime-400/40 bg-black p-5">
+            <div className="text-lime-400" style={{ ...MONO, fontSize: 11, letterSpacing: "0.3em" }}>
+              АДМИН · ПУБЛИКАЦИЯ НАПРЯМУЮ
+            </div>
+            <p className="mt-2 text-white/50" style={{ ...MONO, fontSize: 12 }}>
+              Загрузите фото сразу в архив, минуя модерацию.
+            </p>
+            <div className="mt-4">
+              <AdminAddPieceButton crewOptions={crewNames} artistOptions={artistNames} />
+            </div>
+          </div>
+        )}
 
         <div className="mt-8 flex gap-2">
           <button
