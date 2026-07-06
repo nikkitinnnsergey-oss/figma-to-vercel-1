@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Train, Menu, X } from "lucide-react"
+import { AdminBadgeInline } from "@/components/admin-badge-inline"
 
 const NAV = [
   { label: "Галерея", to: "/gallery" },
@@ -51,28 +52,32 @@ export function Header() {
           </div>
         </Link>
 
-        <nav className="hidden items-center gap-1 md:flex">
-          {NAV.map((item) => (
-            <Link
-              key={item.to}
-              href={item.to}
-              className="px-3 py-2 tracking-wider text-white/80 transition hover:text-lime-400"
-              style={MONO}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
+        <div className="flex items-center gap-3">
+          <nav className="hidden items-center gap-1 md:flex">
+            {NAV.map((item) => (
+              <Link
+                key={item.to}
+                href={item.to}
+                className="px-3 py-2 tracking-wider text-white/80 transition hover:text-lime-400"
+                style={MONO}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
 
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-label={open ? "Закрыть меню" : "Открыть меню"}
-          aria-expanded={open}
-          className="flex h-10 w-10 items-center justify-center text-lime-400 transition hover:text-lime-300 md:hidden"
-        >
-          {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-        </button>
+          <AdminBadgeInline />
+
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-label={open ? "Закрыть меню" : "Открыть меню"}
+            aria-expanded={open}
+            className="flex h-10 w-10 items-center justify-center text-lime-400 transition hover:text-lime-300 md:hidden"
+          >
+            {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+          </button>
+        </div>
       </div>
 
       {open && (
