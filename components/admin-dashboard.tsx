@@ -19,9 +19,9 @@ import {
   restoreArchived,
   deleteArchivedPermanently,
 } from "@/app/actions/admin"
-import { TYPES, LOCATIONS, splitArtists, joinArtists } from "@/lib/pieces-data"
+import { TYPES, LOCATIONS, splitArtists, artistCrewPairs, joinPairs, pieceCrews } from "@/lib/pieces-data"
 import { markFeedbackRead, deleteFeedback } from "@/app/actions/feedback"
-import { AdminAddPieceButton, ArtistFields } from "@/components/admin-inline"
+import { AdminAddPieceButton, ArtistCrewFields } from "@/components/admin-inline"
 
 const MONO = { fontFamily: "'Courier New', monospace" }
 const IMPACT = { fontFamily: "'Impact', 'Arial Black', sans-serif" }
@@ -138,8 +138,8 @@ function groupPieces(pieces: Piece[], by: "crew" | "artist", emptyLabel: string)
   }
   for (const p of pieces) {
     if (by === "crew") {
-      // A piece can belong to up to two crews — show it under each of them.
-      const keys = [p.crew, p.crew2].map((c) => (c ?? "").trim()).filter(Boolean)
+      // A piece can belong to several crews (one per artist) — show it under each.
+      const keys = pieceCrews(p)
       if (keys.length === 0) push(emptyLabel, p)
       else keys.forEach((key) => push(key, p))
     } else {
@@ -735,9 +735,9 @@ function EditModal({
   const imageUrl = data.imageUrl
   const title = data.title
 
-  const [artistList, setArtistList] = useState<string[]>(splitArtists(data.artist))
-  const [crew, setCrew] = useState(data.crew ?? "")
-  const [crew2, setCrew2] = useState(data.crew2 ?? "")
+  const initialPairs = artistCrewPairs(data.artist, data.crew)
+  const [artistList, setArtistList] = useState<string[]>(initialPairs.map((p) => p.artist))
+  const [crewList, setCrewList] = useState<string[]>(initialPairs.map((p) => p.crew))
   const [year, setYear] = useState(data.year != null ? String(data.year) : "")
   const [type, setType] = useState(data.type ?? "train")
   const [location, setLocation] = useState(data.location ?? "")
@@ -758,9 +758,9 @@ function EditModal({
 
   function buildFd() {
     const fd = new FormData()
-    fd.set("artist", joinArtists(artistList))
-    fd.set("crew", crew.trim())
-    fd.set("crew2", crew2.trim())
+    const pair = joinPairs(artistList, crewList)
+    fd.set("artist", pair.artist)
+    fd.set("crew", pair.crew)
     fd.set("year", year.trim())
     fd.set("type", type)
     fd.set("location", location.trim())
@@ -881,42 +881,23 @@ function EditModal({
           <div className="space-y-3">
             <div className="block">
               <span className="tracking-widest text-white/40" style={{ fontSize: 10 }}>
-                ХУДОЖНИКИ
+                ХУДОЖНИКИ И КОМАНДЫ
               </span>
               <div className="mt-1">
-                <ArtistFields
-                  defaultValues={artistList}
+                <ArtistCrewFields
+                  artistDefaults={artistList}
+                  crewDefaults={crewList}
                   inputClassName={fieldCls}
                   inputStyle={{ fontSize: 13 }}
-                  listId="admin-edit-artists"
-                  onChange={setArtistList}
+                  artistListId="admin-edit-artists"
+                  crewListId="admin-edit-crews"
+                  onChange={(artists, crews) => {
+                    setArtistList(artists)
+                    setCrewList(crews)
+                  }}
                 />
               </div>
             </div>
-            <label className="block">
-              <span className="tracking-widest text-white/40" style={{ fontSize: 10 }}>
-                КОМАНДА
-              </span>
-              <input
-                value={crew}
-                onChange={(e) => setCrew(e.target.value)}
-                list="admin-edit-crews"
-                className={fieldCls}
-                style={{ fontSize: 13 }}
-              />
-            </label>
-            <label className="block">
-              <span className="tracking-widest text-white/40" style={{ fontSize: 10 }}>
-                КОМАНДА 2
-              </span>
-              <input
-                value={crew2}
-                onChange={(e) => setCrew2(e.target.value)}
-                list="admin-edit-crews"
-                className={fieldCls}
-                style={{ fontSize: 13 }}
-              />
-            </label>
             <div className="grid grid-cols-2 gap-3">
               <label className="block">
                 <span className="tracking-widest text-white/40" style={{ fontSize: 10 }}>

@@ -43,7 +43,8 @@ export async function getCrewNames(): Promise<string[]> {
   ])
   const set = new Set<string>()
   curated.forEach((c) => c.name && set.add(c.name))
-  fromPieces.forEach((p) => p.name && p.name !== "—" && set.add(p.name))
+  // The crew field is comma-joined (aligned with artists) — split each into names.
+  fromPieces.forEach((p) => splitArtists(p.name).forEach((name) => set.add(name)))
   fromPieces2.forEach((p) => p.name && p.name !== "—" && set.add(p.name))
   return Array.from(set).sort((a, b) => a.localeCompare(b, "ru"))
 }

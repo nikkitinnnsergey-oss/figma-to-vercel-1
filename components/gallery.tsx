@@ -3,7 +3,7 @@
 import type React from "react"
 import { useMemo, useState, useEffect } from "react"
 import { Filter, X } from "lucide-react"
-import { PIECES, TYPES, MONO, IMPACT, splitArtists, type Piece } from "@/lib/pieces-data"
+import { PIECES, TYPES, MONO, IMPACT, splitArtists, artistCrewPairs, pieceCrews, type Piece } from "@/lib/pieces-data"
 import { ZoomableImage } from "@/components/zoomable-image"
 import { AdminAddPieceButton, AdminPieceControls } from "@/components/admin-inline"
 
@@ -38,10 +38,7 @@ export function Gallery({
   }, [items])
   const crews = useMemo(() => {
     const set = new Set<string>()
-    items.forEach((p) => {
-      if (p.crew) set.add(p.crew)
-      if (p.crew2) set.add(p.crew2)
-    })
+    items.forEach((p) => pieceCrews(p).forEach((c) => set.add(c)))
     return ["all", ...Array.from(set)]
   }, [items])
   const years = useMemo(
@@ -53,7 +50,7 @@ export function Gallery({
     const out = items.filter(
       (p) =>
         (artist === "all" || splitArtists(p.artist).includes(artist)) &&
-        (crew === "all" || p.crew === crew || p.crew2 === crew) &&
+        (crew === "all" || pieceCrews(p).includes(crew)) &&
         (year === "all" || String(p.year) === year) &&
         (type === "all" || p.type === type),
     )

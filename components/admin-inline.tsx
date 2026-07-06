@@ -4,7 +4,7 @@ import type React from "react"
 import { useState, useTransition, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { Plus, Pencil, Trash2, X, Upload } from "lucide-react"
-import { MONO, IMPACT, TYPES, LOCATIONS, MAX_ARTISTS, splitArtists, joinArtists, type Piece } from "@/lib/pieces-data"
+import { MONO, IMPACT, TYPES, LOCATIONS, MAX_ARTISTS, artistCrewPairs, joinPairs, type Piece } from "@/lib/pieces-data"
 import {
   updatePiece,
   deletePiece,
@@ -98,72 +98,100 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   )
 }
 
-// ---------- Reusable multi-artist input (up to MAX_ARTISTS) ----------
-// Renders inputs named "artist" so a native <form> collects them via
-// formData.getAll("artist"). The first two rows are always visible; further
-// rows are added on demand (spoiler) and can be collapsed. Optional onChange /
-// onBlur report the current values for parents that build FormData manually.
+// ---------- Reusable paired artist + crew input (up to MAX_ARTISTS) ----------
+// Each row is a pair: an artist input (name="artist") next to its crew input
+// (name="crew"). A native <form> collects them via formData.getAll("artist")
+// and formData.getAll("crew"), which stay index-aligned so художник и его
+// команда связаны по позиции (Kabel ↔ SAR). The first two rows are always
+// visible; further rows are added on demand (spoiler) and can be collapsed.
 // Collapsed extra rows stay mounted (just hidden) so they still submit.
-export function ArtistFields({
-  defaultValues = [],
-  options = [],
+export function ArtistCrewFields({
+  artistDefaults = [],
+  crewDefaults = [],
+  artistOptions = [],
+  crewOptions = [],
   inputClassName,
   inputStyle,
-  listId = "admin-artist-options",
-  renderList = false,
+  artistListId = "admin-artist-options",
+  crewListId = "admin-crew-options",
+  renderLists = false,
   onChange,
   onBlur,
   disabled,
 }: {
-  defaultValues?: string[]
-  options?: string[]
+  artistDefaults?: string[]
+  crewDefaults?: string[]
+  artistOptions?: string[]
+  crewOptions?: string[]
   inputClassName: string
   inputStyle?: React.CSSProperties
-  listId?: string
-  renderList?: boolean
-  onChange?: (values: string[]) => void
+  artistListId?: string
+  crewListId?: string
+  renderLists?: boolean
+  onChange?: (artists: string[], crews: string[]) => void
   onBlur?: () => void
   disabled?: boolean
 }) {
-  const [rows, setRows] = useState<string[]>(() => {
-    const init = [...defaultValues]
-    while (init.length < 2) init.push("")
+  const [rows, setRows] = useState<{ artist: string; crew: string }[]>(() => {
+    const n = Math.max(artistDefaults.length, crewDefaults.length)
+    const init: { artist: string; crew: string }[] = []
+    for (let i = 0; i < n; i++) init.push({ artist: artistDefaults[i] ?? "", crew: crewDefaults[i] ?? "" })
+    while (init.length < 2) init.push({ artist: "", crew: "" })
     return init
   })
   const [expanded, setExpanded] = useState(rows.length > 2)
 
-  function apply(next: string[]) {
+  function apply(next: { artist: string; crew: string }[]) {
     setRows(next)
-    onChange?.(next.map((s) => s.trim()).filter(Boolean))
+    // Report aligned arrays: keep only rows that have an artist, preserving the paired crew.
+    const artists: string[] = []
+    const crews: string[] = []
+    next.forEach((r) => {
+      if (!r.artist.trim()) return
+      artists.push(r.artist.trim())
+      crews.push(r.crew.trim())
+    })
+    onChange?.(artists, crews)
   }
-  function setAt(i: number, v: string) {
+  function setAt(i: number, patch: Partial<{ artist: string; crew: string }>) {
     const next = rows.slice()
-    next[i] = v
+    next[i] = { ...next[i], ...patch }
     apply(next)
   }
   function addRow() {
     if (rows.length >= MAX_ARTISTS) return
-    apply([...rows, ""])
+    apply([...rows, { artist: "", crew: "" }])
     setExpanded(true)
   }
   function removeRow(i: number) {
     const next = rows.filter((_, idx) => idx !== i)
-    while (next.length < 2) next.push("")
+    while (next.length < 2) next.push({ artist: "", crew: "" })
     apply(next)
     onBlur?.()
   }
 
-  const extraFilled = rows.slice(2).filter((s) => s.trim()).length
+  const extraFilled = rows.slice(2).filter((r) => r.artist.trim() || r.crew.trim()).length
 
   const renderRow = (i: number) => (
     <div key={i} className="flex items-center gap-2">
       <input
         name="artist"
-        value={rows[i] ?? ""}
-        onChange={(e) => setAt(i, e.target.value)}
+        value={rows[i]?.artist ?? ""}
+        onChange={(e) => setAt(i, { artist: e.target.value })}
         onBlur={onBlur}
-        list={listId}
+        list={artistListId}
         placeholder={i === 0 ? "ХУДОЖНИК *" : `ХУДОЖНИК ${i + 1}`}
+        disabled={disabled}
+        className={`${inputClassName} flex-1`}
+        style={inputStyle}
+      />
+      <input
+        name="crew"
+        value={rows[i]?.crew ?? ""}
+        onChange={(e) => setAt(i, { crew: e.target.value })}
+        onBlur={onBlur}
+        list={crewListId}
+        placeholder={i === 0 ? "КОМАНДА" : `КОМАНДА ${i + 1}`}
         disabled={disabled}
         className={`${inputClassName} flex-1`}
         style={inputStyle}
@@ -171,7 +199,7 @@ export function ArtistFields({
       {i >= 2 && (
         <button
           type="button"
-          aria-label={`Убрать художника ${i + 1}`}
+          aria-label={`Убрать строку ${i + 1}`}
           onClick={() => removeRow(i)}
           disabled={disabled}
           className="flex h-7 w-7 shrink-0 items-center justify-center border border-white/20 text-white/60 transition hover:border-red-500 hover:text-red-400 disabled:opacity-40"
@@ -201,12 +229,19 @@ export function ArtistFields({
           </button>
         )}
       </div>
-      {renderList && (
-        <datalist id={listId}>
-          {options.map((a) => (
-            <option key={a} value={a} />
-          ))}
-        </datalist>
+      {renderLists && (
+        <>
+          <datalist id={artistListId}>
+            {artistOptions.map((a) => (
+              <option key={a} value={a} />
+            ))}
+          </datalist>
+          <datalist id={crewListId}>
+            {crewOptions.map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
+        </>
       )}
     </div>
   )
@@ -222,43 +257,25 @@ function PieceFields({
   crewOptions: string[]
   artistOptions: string[]
 }) {
+  // Восстанавливаем пары «художник → команда» из сохранённых значений.
+  const pairs = artistCrewPairs(defaults?.artist, defaults?.crew)
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" style={MONO}>
       <div className="sm:col-span-2">
-        <Field label="Художники *">
-          <ArtistFields
-            defaultValues={splitArtists(defaults?.artist)}
-            options={artistOptions}
+        <Field label="Художники и команды *">
+          <ArtistCrewFields
+            artistDefaults={pairs.map((p) => p.artist)}
+            crewDefaults={pairs.map((p) => p.crew)}
+            artistOptions={artistOptions}
+            crewOptions={crewOptions}
             inputClassName={inputCls}
             inputStyle={{ fontSize: 13 }}
-            listId="admin-artist-options"
-            renderList
+            artistListId="admin-artist-options"
+            crewListId="admin-crew-options"
+            renderLists
           />
         </Field>
       </div>
-      <Field label="Команда">
-        <input
-          name="crew"
-          list="admin-crew-options"
-          defaultValue={defaults?.crew === "—" ? "" : (defaults?.crew ?? "")}
-          className={inputCls}
-          style={{ fontSize: 13 }}
-        />
-        <datalist id="admin-crew-options">
-          {crewOptions.map((c) => (
-            <option key={c} value={c} />
-          ))}
-        </datalist>
-      </Field>
-      <Field label="Команда 2">
-        <input
-          name="crew2"
-          list="admin-crew-options"
-          defaultValue={defaults?.crew2 === "—" ? "" : (defaults?.crew2 ?? "")}
-          className={inputCls}
-          style={{ fontSize: 13 }}
-        />
-      </Field>
       <Field label="Год">
         <input
           name="year"
@@ -373,37 +390,27 @@ function UploadCard({
       </div>
 
       <div className="flex flex-1 flex-col gap-2" style={MONO}>
-        <ArtistFields
-          key={`artists-${item.key}`}
-          defaultValues={splitArtists(item.artist)}
-          inputClassName={smallInput}
-          inputStyle={{ fontSize: 12 }}
-          listId="admin-artist-options"
-          disabled={busy}
-          onChange={(vals) => onChange(item.key, { artist: joinArtists(vals) })}
-          onBlur={() => onCommit(item.key)}
-        />
+        {(() => {
+          const pairs = artistCrewPairs(item.artist, item.crew)
+          return (
+            <ArtistCrewFields
+              key={`artists-${item.key}`}
+              artistDefaults={pairs.map((p) => p.artist)}
+              crewDefaults={pairs.map((p) => p.crew)}
+              inputClassName={smallInput}
+              inputStyle={{ fontSize: 12 }}
+              artistListId="admin-artist-options"
+              crewListId="admin-crew-options"
+              disabled={busy}
+              onChange={(artists, crews) => {
+                const joined = joinPairs(artists, crews)
+                onChange(item.key, { artist: joined.artist, crew: joined.crew })
+              }}
+              onBlur={() => onCommit(item.key)}
+            />
+          )
+        })()}
         <div className="grid grid-cols-2 gap-2">
-        <input
-          value={item.crew}
-          onChange={(e) => onChange(item.key, { crew: e.target.value })}
-          onBlur={() => onCommit(item.key)}
-          list="admin-crew-options"
-          placeholder="КОМАНДА"
-          disabled={busy}
-          className={smallInput}
-          style={{ fontSize: 12 }}
-        />
-        <input
-          value={item.crew2}
-          onChange={(e) => onChange(item.key, { crew2: e.target.value })}
-          onBlur={() => onCommit(item.key)}
-          list="admin-crew-options"
-          placeholder="КОМАНДА 2"
-          disabled={busy}
-          className={smallInput}
-          style={{ fontSize: 12 }}
-        />
         <input
           value={item.year}
           onChange={(e) => onChange(item.key, { year: e.target.value })}

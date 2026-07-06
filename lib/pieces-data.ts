@@ -37,6 +37,62 @@ export function joinArtists(values: (string | null | undefined)[]): string {
   return out.join(", ")
 }
 
+// Художник и его команда хранятся позиционно: `artist` = "Kabel, KK" и
+// `crew` = "SAR, XYZ" — индексы совпадают (Kabel ↔ SAR, KK ↔ XYZ).
+
+// Разбить поле команд в массив, сохраняя позиции (пустые ячейки допустимы).
+function splitCrewsAligned(value: string | null | undefined): string[] {
+  if (!value) return []
+  return value.split(",").map((s) => {
+    const t = s.trim()
+    return t === "—" ? "" : t
+  })
+}
+
+// Все уникальные команды работы (для фильтров и агрегаций), включая устаревшее crew2.
+export function pieceCrews(piece: { crew?: string | null; crew2?: string | null }): string[] {
+  const all = [...splitCrewsAligned(piece.crew), ...(piece.crew2 ? [piece.crew2] : [])]
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const c of all) {
+    const name = (c ?? "").trim()
+    if (!name || name === "—") continue
+    if (seen.has(name)) continue
+    seen.add(name)
+    out.push(name)
+  }
+  return out
+}
+
+// Пары «художник → команда», выровненные по позиции. Строки без художника пропускаются.
+export function artistCrewPairs(
+  artist: string | null | undefined,
+  crew: string | null | undefined,
+): { artist: string; crew: string }[] {
+  const artists = splitArtists(artist)
+  const crews = splitCrewsAligned(crew)
+  return artists.map((name, i) => ({ artist: name, crew: crews[i] ?? "" }))
+}
+
+// Собрать выровненные массивы имён/команд в строки для хранения.
+// Пропускает строки без художника, но сохраняет выравнивание команд.
+export function joinPairs(
+  artistValues: (string | null | undefined)[],
+  crewValues: (string | null | undefined)[],
+): { artist: string; crew: string } {
+  const artistsOut: string[] = []
+  const crewsOut: string[] = []
+  const n = Math.max(artistValues.length, crewValues.length)
+  for (let i = 0; i < n; i++) {
+    const name = (artistValues[i] ?? "").trim()
+    if (!name || name === "—") continue
+    artistsOut.push(name)
+    const crew = (crewValues[i] ?? "").trim()
+    crewsOut.push(crew === "—" ? "" : crew)
+  }
+  return { artist: artistsOut.join(", "), crew: crewsOut.join(", ") }
+}
+
 export const PIECES: Piece[] = [
   { id: "p1", title: "Reutovo Burner", artist: "УСБИ", crew: "INTRO", year: 2003, location: "ст. Реутово", type: "panel", image: "https://images.unsplash.com/photo-1551913902-c92207136625?w=900" },
   { id: "p2", title: "Wholecar #1", artist: "ROKEY", crew: "INTRO", year: 2007, location: "депо Железнодорожная", type: "wholecar", image: "https://images.unsplash.com/photo-1561059488-916d69792237?w=900" },

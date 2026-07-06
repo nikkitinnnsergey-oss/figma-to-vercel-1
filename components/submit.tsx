@@ -13,8 +13,8 @@ import {
 } from "@/app/actions/public"
 import { upload } from "@vercel/blob/client"
 import { ZoomableImage } from "@/components/zoomable-image"
-import { LOCATIONS, joinArtists } from "@/lib/pieces-data"
-import { AdminAddPieceButton, ArtistFields } from "@/components/admin-inline"
+import { LOCATIONS, joinPairs } from "@/lib/pieces-data"
+import { AdminAddPieceButton, ArtistCrewFields } from "@/components/admin-inline"
 import exifr from "exifr"
 
 const MONO = { fontFamily: "'Courier New', monospace" }
@@ -240,10 +240,13 @@ export function Submit({
     setError(null)
     try {
       const baseTitle = (formData.get("title") as string) || ""
+      const pair = joinPairs(
+        formData.getAll("artist").map((v) => String(v)),
+        formData.getAll("crew").map((v) => String(v)),
+      )
       const common = {
-        artist: joinArtists(formData.getAll("artist").map((v) => String(v))) || undefined,
-        crew: (formData.get("crew") as string) || undefined,
-        crew2: (formData.get("crew2") as string) || undefined,
+        artist: pair.artist || undefined,
+        crew: pair.crew || undefined,
         year: (formData.get("year") as string) || undefined,
         type: (formData.get("type") as string) || undefined,
         location: (formData.get("location") as string) || undefined,
@@ -455,20 +458,18 @@ export function Submit({
             </Field>
             <div className="flex flex-col gap-1">
               <span className="flex items-center gap-1 tracking-widest text-white/40" style={{ ...MONO, fontSize: 10 }}>
-                ХУДОЖНИКИ / ТЕГИ
+                ХУДОЖНИКИ / ТЕГИ И КОМАНДЫ
               </span>
-              <ArtistFields
+              <ArtistCrewFields
                 inputClassName="w-full border border-white/20 bg-black px-3 py-2 text-white focus:border-lime-400 focus:outline-none"
                 inputStyle={{ ...MONO, fontSize: 13 }}
-                listId="submit-artist-options"
+                artistListId="submit-artist-options"
+                crewListId="submit-crew-options"
+                artistOptions={artistNames}
+                crewOptions={crewNames}
+                renderLists
               />
             </div>
-            <Field label="Команда">
-              <Input name="crew" placeholder="GRK" />
-            </Field>
-            <Field label="Команда 2">
-              <Input name="crew2" placeholder="ещё одна команда (необязательно)" />
-            </Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Год">
                 <Input name="year" placeholder="2025" type="number" />
