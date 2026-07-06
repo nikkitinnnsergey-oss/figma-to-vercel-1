@@ -5,7 +5,17 @@ import { useState, useTransition, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { Plus, Pencil, Trash2, X, Upload } from "lucide-react"
 import { MONO, IMPACT, TYPES, LOCATIONS, type Piece } from "@/lib/pieces-data"
-import { addPiece, updatePiece, deletePiece, addCrew, addArtist } from "@/app/actions/admin"
+import {
+  updatePiece,
+  deletePiece,
+  addCrew,
+  addArtist,
+  createDraft,
+  listDrafts,
+  updateDraft,
+  deleteDraft,
+  publishDraft,
+} from "@/app/actions/admin"
 
 // Uploads a file through the server (/api/admin-upload) with XHR so we can
 // report real upload progress. Returns the stored blob pathname.
@@ -173,51 +183,49 @@ function PieceFields({
 const MAX_UPLOADS = 10
 
 type UploadItem = {
-  id: string
-  file: File
+  key: string
+  draftId: number | null
+  previewUrl: string
   artist: string
   crew: string
   year: string
   type: string
   location: string
-  status: "idle" | "uploading" | "done" | "error"
+  status: "uploading" | "saved" | "error"
   progress: number
 }
 
 // A single photo row: preview thumbnail + its own metadata fields.
+// Edits are persisted to the draft on blur so nothing is lost on close.
 function UploadCard({
   item,
   index,
-  crewOptions,
-  artistOptions,
   onChange,
+  onCommit,
   onRemove,
   disabled,
 }: {
   item: UploadItem
   index: number
-  crewOptions: string[]
-  artistOptions: string[]
-  onChange: (id: string, patch: Partial<UploadItem>) => void
-  onRemove: (id: string) => void
+  onChange: (key: string, patch: Partial<UploadItem>) => void
+  onCommit: (key: string) => void
+  onRemove: (key: string) => void
   disabled: boolean
 }) {
-  const [preview, setPreview] = useState("")
-  useEffect(() => {
-    const url = URL.createObjectURL(item.file)
-    setPreview(url)
-    return () => URL.revokeObjectURL(url)
-  }, [item.file])
-
   const smallInput =
-    "w-full border border-white/20 bg-black px-2 py-1.5 text-white placeholder:text-white/30 focus:border-lime-400 focus:outline-none"
+    "w-full border border-white/20 bg-black px-2 py-1.5 text-white placeholder:text-white/30 focus:border-lime-400 focus:outline-none disabled:opacity-60"
+  const busy = disabled || item.status === "uploading"
 
   return (
     <div className="flex gap-3 border border-white/10 bg-black/40 p-3">
       <div className="relative h-24 w-24 shrink-0 overflow-hidden border border-white/10 bg-black">
-        {preview && (
+        {item.previewUrl && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={preview || "/placeholder.svg"} alt={`Превью ${index + 1}`} className="h-full w-full object-cover" />
+          <img
+            src={item.previewUrl || "/placeholder.svg"}
+            alt={`Превью ${index + 1}`}
+            className="h-full w-full object-cover"
+          />
         )}
         <span
           className="absolute left-1 top-1 bg-lime-400 px-1.5 text-black"
@@ -225,14 +233,20 @@ function UploadCard({
         >
           {index + 1}
         </span>
-        {item.status === "done" && (
-          <span className="absolute inset-0 flex items-center justify-center bg-lime-400/20 text-lime-400" style={{ ...MONO, fontSize: 11 }}>
-            ГОТОВО
+        {item.status === "saved" && (
+          <span
+            className="absolute right-1 top-1 bg-black/70 px-1.5 text-lime-400"
+            style={{ ...MONO, fontSize: 9, letterSpacing: "0.1em" }}
+          >
+            ЧЕРНОВИК
           </span>
         )}
         {item.status === "uploading" && (
           <span className="absolute inset-x-0 bottom-0 h-1 bg-black/40" aria-hidden>
-            <span className="block h-full bg-lime-400" style={{ width: `${item.progress}%`, transition: "width 0.2s ease-out" }} />
+            <span
+              className="block h-full bg-lime-400"
+              style={{ width: `${item.progress}%`, transition: "width 0.2s ease-out" }}
+            />
           </span>
         )}
       </div>
@@ -240,37 +254,41 @@ function UploadCard({
       <div className="grid flex-1 grid-cols-2 gap-2" style={MONO}>
         <input
           value={item.artist}
-          onChange={(e) => onChange(item.id, { artist: e.target.value })}
+          onChange={(e) => onChange(item.key, { artist: e.target.value })}
+          onBlur={() => onCommit(item.key)}
           list="admin-artist-options"
           placeholder="ХУДОЖНИК *"
-          disabled={disabled}
+          disabled={busy}
           className={smallInput}
           style={{ fontSize: 12 }}
         />
         <input
           value={item.crew}
-          onChange={(e) => onChange(item.id, { crew: e.target.value })}
+          onChange={(e) => onChange(item.key, { crew: e.target.value })}
+          onBlur={() => onCommit(item.key)}
           list="admin-crew-options"
           placeholder="КОМАНДА"
-          disabled={disabled}
+          disabled={busy}
           className={smallInput}
           style={{ fontSize: 12 }}
         />
         <input
           value={item.year}
-          onChange={(e) => onChange(item.id, { year: e.target.value })}
+          onChange={(e) => onChange(item.key, { year: e.target.value })}
+          onBlur={() => onCommit(item.key)}
           type="number"
           min={1990}
           max={2100}
           placeholder="ГОД"
-          disabled={disabled}
+          disabled={busy}
           className={smallInput}
           style={{ fontSize: 12 }}
         />
         <select
           value={item.type}
-          onChange={(e) => onChange(item.id, { type: e.target.value })}
-          disabled={disabled}
+          onChange={(e) => onChange(item.key, { type: e.target.value })}
+          onBlur={() => onCommit(item.key)}
+          disabled={busy}
           className={smallInput}
           style={{ fontSize: 12 }}
         >
@@ -282,10 +300,11 @@ function UploadCard({
         </select>
         <input
           value={item.location}
-          onChange={(e) => onChange(item.id, { location: e.target.value })}
+          onChange={(e) => onChange(item.key, { location: e.target.value })}
+          onBlur={() => onCommit(item.key)}
           list="admin-location-options"
           placeholder="ЛОКАЦИЯ"
-          disabled={disabled}
+          disabled={busy}
           className={`${smallInput} col-span-2`}
           style={{ fontSize: 12 }}
         />
@@ -293,9 +312,9 @@ function UploadCard({
 
       <button
         type="button"
-        aria-label={`Убрать фото ${index + 1}`}
-        onClick={() => onRemove(item.id)}
-        disabled={disabled}
+        aria-label={`Удалить фото ${index + 1}`}
+        onClick={() => onRemove(item.key)}
+        disabled={busy}
         className="flex h-7 w-7 shrink-0 items-center justify-center self-start border border-white/20 text-white/60 transition hover:border-red-500 hover:text-red-400 disabled:opacity-40"
       >
         <X className="h-3.5 w-3.5" />
@@ -322,38 +341,133 @@ export function AdminAddPieceButton({
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<UploadItem[]>([])
+  const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  function addFiles(fileList: FileList | null) {
-    if (!fileList) return
-    const incoming = Array.from(fileList).map((file) => ({
-      id: `${file.name}-${file.size}-${Math.random().toString(36).slice(2)}`,
-      file,
-      artist: defaultArtist ?? "",
-      crew: defaultCrew ?? "",
-      year: "",
-      type: "train",
-      location: "",
-      status: "idle" as const,
-      progress: 0,
-    }))
-    // Show the most recent MAX_UPLOADS photos.
-    setItems((prev) => [...prev, ...incoming].slice(-MAX_UPLOADS))
+  // Build a FormData payload from an item's metadata.
+  function itemFormData(it: UploadItem) {
+    const fd = new FormData()
+    fd.set("artist", it.artist.trim())
+    fd.set("crew", it.crew.trim())
+    fd.set("year", it.year)
+    fd.set("type", it.type)
+    fd.set("location", it.location.trim())
+    return fd
+  }
+
+  // When the modal opens, load any drafts left over from a previous session.
+  useEffect(() => {
+    if (!open) return
+    let active = true
+    setLoading(true)
     setError(null)
+    listDrafts()
+      .then((drafts) => {
+        if (!active) return
+        setItems(
+          drafts.slice(0, MAX_UPLOADS).map((d) => ({
+            key: `draft-${d.id}`,
+            draftId: d.id,
+            previewUrl: d.imageUrl,
+            artist: d.artist,
+            crew: d.crew,
+            year: d.year,
+            type: d.type,
+            location: d.location,
+            status: "saved" as const,
+            progress: 100,
+          })),
+        )
+      })
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : "Не удалось загрузить черновики")
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [open])
+
+  function patchItem(key: string, patch: Partial<UploadItem>) {
+    setItems((prev) => prev.map((it) => (it.key === key ? { ...it, ...patch } : it)))
   }
 
-  function patchItem(id: string, patch: Partial<UploadItem>) {
-    setItems((prev) => prev.map((it) => (it.id === id ? { ...it, ...patch } : it)))
+  // Upload each selected file to Blob and immediately persist it as a draft,
+  // so it survives even if the admin never hits "publish".
+  async function addFiles(fileList: FileList | null) {
+    if (!fileList) return
+    setError(null)
+    const files = Array.from(fileList)
+    for (const file of files) {
+      if (items.length >= MAX_UPLOADS) break
+      const key = `${file.name}-${file.size}-${Math.random().toString(36).slice(2)}`
+      const previewUrl = URL.createObjectURL(file)
+      const draftItem: UploadItem = {
+        key,
+        draftId: null,
+        previewUrl,
+        artist: defaultArtist ?? "",
+        crew: defaultCrew ?? "",
+        year: "",
+        type: "train",
+        location: "",
+        status: "uploading",
+        progress: 0,
+      }
+      setItems((prev) => [...prev, draftItem].slice(-MAX_UPLOADS))
+      try {
+        const pathname = await uploadViaServer(file, (pct) => patchItem(key, { progress: pct }))
+        const fd = itemFormData(draftItem)
+        fd.set("blobPathname", pathname)
+        const draft = await createDraft(fd)
+        patchItem(key, { draftId: draft.id, status: "saved", progress: 100 })
+      } catch (err) {
+        patchItem(key, { status: "error" })
+        setError(err instanceof Error ? err.message : "Ошибка загрузки")
+      }
+    }
   }
 
-  function removeItem(id: string) {
-    setItems((prev) => prev.filter((it) => it.id !== id))
+  // Persist a single draft's edited metadata (called on blur).
+  function commitItem(key: string) {
+    const it = items.find((x) => x.key === key)
+    if (!it || it.draftId == null) return
+    updateDraft(it.draftId, itemFormData(it)).catch(() => {
+      /* keep local edits; will retry on next blur / publish */
+    })
   }
 
-  function reset() {
+  async function removeItem(key: string) {
+    const it = items.find((x) => x.key === key)
+    setItems((prev) => prev.filter((x) => x.key !== key))
+    if (it?.previewUrl.startsWith("blob:")) URL.revokeObjectURL(it.previewUrl)
+    if (it?.draftId != null) {
+      try {
+        await deleteDraft(it.draftId)
+      } catch {
+        /* ignore — row may already be gone */
+      }
+    }
+  }
+
+  async function clearAll() {
+    const drafts = items.filter((it) => it.draftId != null)
+    items.forEach((it) => it.previewUrl.startsWith("blob:") && URL.revokeObjectURL(it.previewUrl))
     setItems([])
     setError(null)
+    await Promise.all(drafts.map((it) => deleteDraft(it.draftId as number).catch(() => {})))
+  }
+
+  // Closing keeps drafts on the server; only local preview URLs are released.
+  function closeModal() {
+    if (busy) return
+    items.forEach((it) => it.previewUrl.startsWith("blob:") && URL.revokeObjectURL(it.previewUrl))
+    setItems([])
+    setError(null)
+    setOpen(false)
   }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -362,32 +476,32 @@ export function AdminAddPieceButton({
       setError("Выберите хотя бы одно фото")
       return
     }
+    if (items.some((it) => it.status === "uploading")) {
+      setError("Дождитесь окончания загрузки файлов")
+      return
+    }
     if (items.some((it) => !it.artist.trim())) {
       setError("У каждого фото укажите художника")
+      return
+    }
+    if (items.some((it) => it.draftId == null)) {
+      setError("Некоторые фото не сохранились — уберите их и попробуйте снова")
       return
     }
     setBusy(true)
     setError(null)
     try {
+      // Persist any pending edits, then publish each draft.
       for (const it of items) {
-        if (it.status === "done") continue
-        patchItem(it.id, { status: "uploading", progress: 0 })
-        const pathname = await uploadViaServer(it.file, (pct) => patchItem(it.id, { progress: pct }))
-        const fd = new FormData()
-        fd.set("artist", it.artist.trim())
-        fd.set("crew", it.crew.trim())
-        fd.set("year", it.year)
-        fd.set("type", it.type)
-        fd.set("location", it.location.trim())
-        fd.set("blobPathname", pathname)
-        await addPiece(fd)
-        patchItem(it.id, { status: "done", progress: 100 })
+        await updateDraft(it.draftId as number, itemFormData(it))
+        await publishDraft(it.draftId as number)
       }
+      items.forEach((it) => it.previewUrl.startsWith("blob:") && URL.revokeObjectURL(it.previewUrl))
+      setItems([])
       setOpen(false)
-      reset()
       router.refresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Ошибка загрузки")
+      setError(err instanceof Error ? err.message : "Ошибка публикации")
     } finally {
       setBusy(false)
     }
@@ -423,11 +537,7 @@ export function AdminAddPieceButton({
         <Modal
           title="Добавить фото"
           size="wide"
-          onClose={() => {
-            if (busy) return
-            setOpen(false)
-            reset()
-          }}
+          onClose={closeModal}
         >
           {/* Shared option lists for all photo rows. */}
           <datalist id="admin-artist-options">
@@ -454,14 +564,14 @@ export function AdminAddPieceButton({
               <Upload className="h-6 w-6" />
               <span style={{ fontSize: 12 }}>выбрать файлы (jpg / png / webp)</span>
               <span style={{ fontSize: 10 }} className="text-white/30">
-                {`до ${MAX_UPLOADS} фото — данные заполняются для каждого отдельно`}
+                {`до ${MAX_UPLOADS} фото — сохраняются как черновики, пока не опубликованы`}
               </span>
               <input
                 type="file"
                 accept="image/*"
                 multiple
                 className="sr-only"
-                disabled={busy}
+                disabled={busy || loading}
                 onChange={(e) => {
                   addFiles(e.target.files)
                   e.target.value = ""
@@ -469,12 +579,18 @@ export function AdminAddPieceButton({
               />
             </label>
 
+            {loading && (
+              <p className="text-white/40" style={{ ...MONO, fontSize: 11 }}>
+                загрузка черновиков...
+              </p>
+            )}
+
             {items.length > 0 && (
               <div className="flex items-center justify-between" style={{ ...MONO, fontSize: 11 }}>
                 <span className="text-white/50">{`фото: ${items.length} / ${MAX_UPLOADS}`}</span>
                 <button
                   type="button"
-                  onClick={reset}
+                  onClick={clearAll}
                   disabled={busy}
                   className="text-white/40 underline transition hover:text-white disabled:opacity-40"
                 >
@@ -486,12 +602,11 @@ export function AdminAddPieceButton({
             <div className="max-h-[45vh] space-y-2 overflow-y-auto">
               {items.map((it, i) => (
                 <UploadCard
-                  key={it.id}
+                  key={it.key}
                   item={it}
                   index={i}
-                  crewOptions={crewOptions}
-                  artistOptions={artistOptions}
                   onChange={patchItem}
+                  onCommit={commitItem}
                   onRemove={removeItem}
                   disabled={busy}
                 />
@@ -506,11 +621,11 @@ export function AdminAddPieceButton({
 
             <button
               type="submit"
-              disabled={busy || items.length === 0}
+              disabled={busy || loading || items.length === 0}
               className="w-full bg-lime-400 px-6 py-3 text-black transition hover:bg-lime-300 disabled:cursor-not-allowed disabled:opacity-50"
               style={{ ...MONO, letterSpacing: "0.2em", fontSize: 13 }}
             >
-              {busy ? "ЗАГРУЗКА..." : items.length > 1 ? `ОПУБЛИКОВАТЬ (${items.length})` : "ОПУБЛИКОВАТЬ"}
+              {busy ? "ПУБЛИКАЦИЯ..." : items.length > 1 ? `ОПУБЛИКОВАТЬ (${items.length})` : "ОПУБЛИКОВАТЬ"}
             </button>
           </form>
         </Modal>

@@ -1,9 +1,10 @@
 "use server"
 
 import { db } from "@/lib/db"
-import { pieces, videos, submissions, crews, artists } from "@/lib/db/schema"
+import { pieces, videos, submissions, crews, artists, pieceDrafts } from "@/lib/db/schema"
 import { requireAdmin } from "@/lib/require-admin"
 import { desc, eq } from "drizzle-orm"
+import { del } from "@vercel/blob"
 import { revalidatePath } from "next/cache"
 
 // Revalidate every page that shows pieces / crews / artists.
@@ -132,6 +133,106 @@ export async function updatePiece(id: number, formData: FormData) {
       location: (formData.get("location") as string)?.trim() || null,
     })
     .where(eq(pieces.id, id))
+  revalidateContent()
+}
+
+// ---- Upload drafts (unpublished admin photos) ----
+
+function draftImageUrl(blobPathname: string) {
+  return `/api/file?pathname=${encodeURIComponent(blobPathname)}`
+}
+
+// Persist a freshly uploaded (but not published) photo so it survives page
+// reloads / re-logins and can be resumed later.
+export async function createDraft(formData: FormData) {
+  await requireAdmin()
+  const blobPathname = (formData.get("blobPathname") as string)?.trim()
+  if (!blobPathname) throw new Error("Нет файла для черновика")
+  const yearRaw = (formData.get("year") as string)?.trim()
+  const [row] = await db
+    .insert(pieceDrafts)
+    .values({
+      artist: (formData.get("artist") as string)?.trim() || null,
+      crew: (formData.get("crew") as string)?.trim() || null,
+      year: yearRaw ? Number.parseInt(yearRaw, 10) : null,
+      type: (formData.get("type") as string) || "train",
+      location: (formData.get("location") as string)?.trim() || null,
+      blobPathname,
+    })
+    .returning()
+  return {
+    id: row.id,
+    artist: row.artist ?? "",
+    crew: row.crew ?? "",
+    year: row.year ? String(row.year) : "",
+    type: row.type,
+    location: row.location ?? "",
+    imageUrl: draftImageUrl(row.blobPathname),
+  }
+}
+
+export async function listDrafts() {
+  await requireAdmin()
+  const rows = await db.select().from(pieceDrafts).orderBy(desc(pieceDrafts.createdAt))
+  return rows.map((row) => ({
+    id: row.id,
+    artist: row.artist ?? "",
+    crew: row.crew ?? "",
+    year: row.year ? String(row.year) : "",
+    type: row.type,
+    location: row.location ?? "",
+    imageUrl: draftImageUrl(row.blobPathname),
+  }))
+}
+
+// Save edits to a draft's metadata without publishing it.
+export async function updateDraft(id: number, formData: FormData) {
+  await requireAdmin()
+  const yearRaw = (formData.get("year") as string)?.trim()
+  await db
+    .update(pieceDrafts)
+    .set({
+      artist: (formData.get("artist") as string)?.trim() || null,
+      crew: (formData.get("crew") as string)?.trim() || null,
+      year: yearRaw ? Number.parseInt(yearRaw, 10) : null,
+      type: (formData.get("type") as string) || "train",
+      location: (formData.get("location") as string)?.trim() || null,
+    })
+    .where(eq(pieceDrafts.id, id))
+}
+
+export async function deleteDraft(id: number) {
+  await requireAdmin()
+  const [row] = await db.select().from(pieceDrafts).where(eq(pieceDrafts.id, id))
+  if (row) {
+    // Remove the underlying blob so orphaned files don't pile up.
+    try {
+      await del(row.blobPathname)
+    } catch {
+      // Ignore blob deletion errors — the draft row is what matters.
+    }
+    await db.delete(pieceDrafts).where(eq(pieceDrafts.id, id))
+  }
+}
+
+// Publish a draft into the live gallery, then remove the draft row.
+export async function publishDraft(id: number) {
+  await requireAdmin()
+  const [row] = await db.select().from(pieceDrafts).where(eq(pieceDrafts.id, id))
+  if (!row) throw new Error("Черновик не найден")
+  const artist = row.artist?.trim()
+  if (!artist) throw new Error("У черновика не указан художник")
+
+  await db.insert(pieces).values({
+    title: artist,
+    artist,
+    crew: row.crew?.trim() || null,
+    year: row.year,
+    type: row.type || "train",
+    location: row.location?.trim() || null,
+    imageUrl: draftImageUrl(row.blobPathname),
+  })
+  await db.delete(pieceDrafts).where(eq(pieceDrafts.id, id))
   revalidateContent()
 }
 

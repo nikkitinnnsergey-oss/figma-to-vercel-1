@@ -66,6 +66,19 @@ export const pieces = pgTable("pieces", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 })
 
+// Admin upload drafts: photos uploaded to Blob but not yet published to `pieces`.
+// They persist across sessions so an interrupted upload can be resumed later.
+export const pieceDrafts = pgTable("piece_drafts", {
+  id: serial("id").primaryKey(),
+  artist: text("artist"),
+  crew: text("crew"),
+  year: integer("year"),
+  type: text("type").notNull().default("train"),
+  location: text("location"),
+  blobPathname: text("blob_pathname").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+})
+
 export const submissions = pgTable("submissions", {
   id: serial("id").primaryKey(),
   kind: text("kind").notNull().default("photo"),
