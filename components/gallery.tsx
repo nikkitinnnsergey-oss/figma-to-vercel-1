@@ -184,10 +184,7 @@ function Lightbox({ piece, onClose }: { piece: Piece; onClose: () => void }) {
     >
       <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
         <div className="min-w-0">
-          <h3 className="truncate text-white" style={{ ...IMPACT, fontSize: 24, letterSpacing: "0.02em" }}>
-            {piece.title.toUpperCase()}
-          </h3>
-          <div className="mt-1 truncate text-white/60" style={{ ...MONO, fontSize: 12 }}>
+          <div className="truncate text-white/60" style={{ ...MONO, fontSize: 12 }}>
             {piece.artist} ·{" "}
             <span className="text-lime-400">
               {piece.crew}
@@ -246,10 +243,7 @@ function PieceCard({
         </div>
       </div>
       <div className="p-4">
-        <h3 className="text-white" style={{ ...IMPACT, fontSize: 22, letterSpacing: "0.02em" }}>
-          {piece.title.toUpperCase()}
-        </h3>
-        <div className="mt-2 flex items-center justify-between text-white/60" style={{ ...MONO, fontSize: 12 }}>
+        <div className="flex items-center justify-between text-white/60" style={{ ...MONO, fontSize: 12 }}>
           <span>
             {piece.artist} ·{" "}
             <span className="text-lime-400">
