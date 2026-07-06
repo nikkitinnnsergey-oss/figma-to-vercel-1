@@ -16,6 +16,8 @@ import {
   updatePiece,
   publishDraft,
   deleteDraft,
+  restoreArchived,
+  deleteArchivedPermanently,
 } from "@/app/actions/admin"
 import { TYPES, LOCATIONS } from "@/lib/pieces-data"
 import { markFeedbackRead, deleteFeedback } from "@/app/actions/feedback"
@@ -104,7 +106,17 @@ type Draft = {
   imageUrl: string
 }
 
-type Tab = "pending" | "drafts" | "add" | "content" | "feedback"
+type ArchiveItem = {
+  id: number
+  kind: string
+  kindLabel: string
+  label: string
+  imageUrl: string | null
+  deletedAt: string
+  daysLeft: number
+}
+
+type Tab = "pending" | "drafts" | "add" | "content" | "feedback" | "archive"
 
 // The editing window can target either a pending submission or a published piece.
 type EditTarget = { mode: "submission"; data: Sub } | { mode: "piece"; data: Piece }
@@ -140,6 +152,7 @@ export function AdminDashboard({
   drafts = [],
   crewNames = [],
   artistNames = [],
+  archive = [],
 }: {
   admin: { name: string; email: string }
   subs: Sub[]
@@ -149,6 +162,7 @@ export function AdminDashboard({
   drafts?: Draft[]
   crewNames?: string[]
   artistNames?: string[]
+  archive?: ArchiveItem[]
 }) {
   const router = useRouter()
   const [tab, setTab] = useState<Tab>("pending")
@@ -212,6 +226,9 @@ export function AdminDashboard({
         </TabBtn>
         <TabBtn active={tab === "feedback"} onClick={() => setTab("feedback")}>
           ОБРАЩЕНИЯ ({unreadFeedback})
+        </TabBtn>
+        <TabBtn active={tab === "archive"} onClick={() => setTab("archive")}>
+          АРХИВ ({archive.length})
         </TabBtn>
       </div>
 
@@ -516,6 +533,88 @@ export function AdminDashboard({
                 )}
               </div>
             ))}
+          </div>
+        )}
+
+        {tab === "archive" && (
+          <div className="space-y-4">
+            <p className="text-white/40" style={{ ...MONO, fontSize: 12 }}>
+              Удалённые элементы хранятся здесь 14 дней. Их можно восстановить или удалить навсегда.
+              По истечении срока они удаляются автоматически.
+            </p>
+            {archive.length === 0 && (
+              <p className="text-white/40" style={MONO}>
+                Архив пуст.
+              </p>
+            )}
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {archive.map((a) => (
+                <div key={a.id} className="grid grid-cols-[96px_1fr] gap-3 border border-white/15 p-3">
+                  <div className="relative aspect-square overflow-hidden border border-white/10 bg-zinc-900">
+                    {a.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={a.imageUrl || "/placeholder.svg"}
+                        alt={a.label}
+                        crossOrigin="anonymous"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div
+                        className="flex h-full w-full items-center justify-center text-white/30"
+                        style={{ ...MONO, fontSize: 10 }}
+                      >
+                        БЕЗ ФОТО
+                      </div>
+                    )}
+                    <span
+                      className="absolute left-1 top-1 bg-black/70 px-1.5 text-white/70"
+                      style={{ ...MONO, fontSize: 9, letterSpacing: "0.1em" }}
+                    >
+                      {a.kindLabel.toUpperCase()}
+                    </span>
+                  </div>
+                  <div className="flex flex-col justify-between gap-2" style={MONO}>
+                    <div>
+                      <div className="truncate text-white" style={{ fontSize: 13 }}>
+                        {a.label || a.kindLabel}
+                      </div>
+                      <div className="mt-1 text-white/40" style={{ fontSize: 11 }}>
+                        удалено {new Date(a.deletedAt).toLocaleDateString("ru-RU")}
+                      </div>
+                      <div
+                        className={a.daysLeft <= 3 ? "mt-1 text-red-400" : "mt-1 text-white/50"}
+                        style={{ fontSize: 11 }}
+                      >
+                        {a.daysLeft > 0 ? `осталось ${a.daysLeft} дн.` : "удаляется сегодня"}
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        disabled={isPending}
+                        onClick={() => run(() => restoreArchived(a.id))}
+                        className="flex-1 bg-lime-400 px-3 py-2 text-black hover:bg-lime-300 disabled:opacity-50"
+                        style={{ fontSize: 11 }}
+                      >
+                        ВОССТАНОВИТЬ
+                      </button>
+                      <button
+                        disabled={isPending}
+                        onClick={() => {
+                          if (confirm("Удалить навсегда? Это действие необратимо.")) {
+                            run(() => deleteArchivedPermanently(a.id))
+                          }
+                        }}
+                        className="border border-white/20 px-3 py-2 hover:border-red-500 hover:text-red-400 disabled:opacity-50"
+                        style={{ fontSize: 11 }}
+                      >
+                        УДАЛИТЬ
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </main>

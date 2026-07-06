@@ -1,11 +1,17 @@
 "use server"
 
 import { db } from "@/lib/db"
-import { pieces, videos, submissions, crews, artists, pieceDrafts } from "@/lib/db/schema"
+import { pieces, videos, submissions, crews, artists, pieceDrafts, archivedItems } from "@/lib/db/schema"
 import { requireAdmin } from "@/lib/require-admin"
 import { desc, eq } from "drizzle-orm"
-import { del } from "@vercel/blob"
 import { revalidatePath } from "next/cache"
+import {
+  archiveItem,
+  blobPathnameFromUrl,
+  restoreArchivedRow,
+  purgeArchivedRow,
+  ARCHIVE_RETENTION_DAYS,
+} from "@/lib/archive"
 
 // Revalidate every page that shows pieces / crews / artists.
 function revalidateContent() {
@@ -73,7 +79,18 @@ export async function rejectSubmission(id: number) {
 
 export async function deleteSubmission(id: number) {
   await requireAdmin()
-  await db.delete(submissions).where(eq(submissions.id, id))
+  const [row] = await db.select().from(submissions).where(eq(submissions.id, id))
+  if (row) {
+    await archiveItem({
+      kind: "submission",
+      originalId: row.id,
+      label: row.title || row.artist || "Заявка",
+      imageUrl: row.imageUrl,
+      blobPathname: blobPathnameFromUrl(row.imageUrl),
+      row,
+    })
+    await db.delete(submissions).where(eq(submissions.id, id))
+  }
   revalidatePath("/admin")
 }
 
@@ -129,7 +146,18 @@ export async function addPiece(formData: FormData) {
 
 export async function deletePiece(id: number) {
   await requireAdmin()
-  await db.delete(pieces).where(eq(pieces.id, id))
+  const [row] = await db.select().from(pieces).where(eq(pieces.id, id))
+  if (row) {
+    await archiveItem({
+      kind: "piece",
+      originalId: row.id,
+      label: row.title || row.artist || "Работа",
+      imageUrl: row.imageUrl,
+      blobPathname: blobPathnameFromUrl(row.imageUrl),
+      row,
+    })
+    await db.delete(pieces).where(eq(pieces.id, id))
+  }
   revalidateContent()
 }
 
@@ -222,14 +250,18 @@ export async function deleteDraft(id: number) {
   await requireAdmin()
   const [row] = await db.select().from(pieceDrafts).where(eq(pieceDrafts.id, id))
   if (row) {
-    // Remove the underlying blob so orphaned files don't pile up.
-    try {
-      await del(row.blobPathname)
-    } catch {
-      // Ignore blob deletion errors — the draft row is what matters.
-    }
+    // Move to archive (blob is kept until the archive entry is purged).
+    await archiveItem({
+      kind: "draft",
+      originalId: row.id,
+      label: row.artist || "Черновик",
+      imageUrl: draftImageUrl(row.blobPathname),
+      blobPathname: row.blobPathname,
+      row,
+    })
     await db.delete(pieceDrafts).where(eq(pieceDrafts.id, id))
   }
+  revalidatePath("/admin")
 }
 
 // Publish a draft into the live gallery, then remove the draft row.
@@ -304,9 +336,61 @@ export async function addVideo(formData: FormData) {
 
 export async function deleteVideo(id: number) {
   await requireAdmin()
-  await db.delete(videos).where(eq(videos.id, id))
+  const [row] = await db.select().from(videos).where(eq(videos.id, id))
+  if (row) {
+    await archiveItem({
+      kind: "video",
+      originalId: row.id,
+      label: row.title || row.author || "Видео",
+      imageUrl: row.thumbnail,
+      blobPathname: blobPathnameFromUrl(row.thumbnail),
+      row,
+    })
+    await db.delete(videos).where(eq(videos.id, id))
+  }
   revalidatePath("/admin")
   revalidatePath("/videos")
+}
+
+// ---- Archive (soft-deleted items, kept for 14 days) ----
+
+export async function listArchive() {
+  await requireAdmin()
+  const rows = await db.select().from(archivedItems).orderBy(desc(archivedItems.deletedAt))
+  const kindLabels: Record<string, string> = {
+    piece: "Работа",
+    video: "Видео",
+    submission: "Заявка",
+    draft: "Черновик",
+  }
+  return rows.map((row) => {
+    const expiresAt = new Date(row.deletedAt.getTime() + ARCHIVE_RETENTION_DAYS * 24 * 60 * 60 * 1000)
+    const daysLeft = Math.max(0, Math.ceil((expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000)))
+    return {
+      id: row.id,
+      kind: row.kind,
+      kindLabel: kindLabels[row.kind] ?? row.kind,
+      label: row.label ?? "",
+      imageUrl: row.imageUrl,
+      deletedAt: row.deletedAt.toISOString(),
+      daysLeft,
+    }
+  })
+}
+
+// Restore an archived item back to its original section.
+export async function restoreArchived(id: number) {
+  await requireAdmin()
+  await restoreArchivedRow(id)
+  revalidateContent()
+  revalidatePath("/videos")
+}
+
+// Permanently delete a single archived item now (row + blob).
+export async function deleteArchivedPermanently(id: number) {
+  await requireAdmin()
+  await purgeArchivedRow(id)
+  revalidatePath("/admin")
 }
 
 function detectPlatform(url: string): string {

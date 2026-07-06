@@ -125,6 +125,20 @@ export const artists = pgTable("artists", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 })
 
+// Soft-delete archive. Any deleted item (piece, video, submission, draft) is
+// moved here for 14 days before being permanently purged (row + blob) by cron.
+// `data` holds a JSON snapshot of the original row so it can be restored.
+export const archivedItems = pgTable("archived_items", {
+  id: serial("id").primaryKey(),
+  kind: text("kind").notNull(), // "piece" | "video" | "submission" | "draft"
+  originalId: integer("original_id"),
+  label: text("label"), // short human-readable title for the archive list
+  imageUrl: text("image_url"), // preview thumbnail, if any
+  blobPathname: text("blob_pathname"), // underlying blob to delete on purge
+  data: text("data").notNull(), // JSON snapshot of the original row
+  deletedAt: timestamp("deleted_at").notNull().defaultNow(),
+})
+
 // Messages from visitors to the admin (question / feedback + optional attachment).
 export const feedback = pgTable("feedback", {
   id: serial("id").primaryKey(),
