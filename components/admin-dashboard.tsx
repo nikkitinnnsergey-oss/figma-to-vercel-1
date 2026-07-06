@@ -17,6 +17,7 @@ import {
 } from "@/app/actions/admin"
 import { TYPES } from "@/lib/pieces-data"
 import { markFeedbackRead, deleteFeedback } from "@/app/actions/feedback"
+import { AdminAddPieceButton } from "@/components/admin-inline"
 
 const MONO = { fontFamily: "'Courier New', monospace" }
 const IMPACT = { fontFamily: "'Impact', 'Arial Black', sans-serif" }
@@ -134,6 +135,8 @@ export function AdminDashboard({
   videos,
   feedback = [],
   drafts = [],
+  crewNames = [],
+  artistNames = [],
 }: {
   admin: { name: string; email: string }
   subs: Sub[]
@@ -141,11 +144,14 @@ export function AdminDashboard({
   videos: Video[]
   feedback?: Feedback[]
   drafts?: Draft[]
+  crewNames?: string[]
+  artistNames?: string[]
 }) {
   const router = useRouter()
   const [tab, setTab] = useState<Tab>("pending")
   const [isPending, startTransition] = useTransition()
   const [preview, setPreview] = useState<Sub | null>(null)
+  const [draftModalOpen, setDraftModalOpen] = useState(false)
   const pending = subs.filter((s) => s.status === "pending")
   const unreadFeedback = feedback.filter((f) => f.status === "new").length
 
@@ -280,7 +286,8 @@ export function AdminDashboard({
         {tab === "drafts" && (
           <div className="space-y-4">
             <p className="text-white/40" style={{ ...MONO, fontSize: 12 }}>
-              Фото, загруженные, но не опубликованные до конца. Их можно доопубликовать или удалить.
+              Фото, загруженные, но не опубликованные до конца. Нажмите на фото, чтобы открыть окно загрузки
+              со всеми параметрами, или доопубликуйте / удалите прямо здесь.
             </p>
             {drafts.length === 0 && (
               <p className="text-white/40" style={MONO}>
@@ -292,13 +299,18 @@ export function AdminDashboard({
                 const info = [d.artist, d.crew, d.year, typeLabel(d.type), d.location].filter(Boolean).join(" · ")
                 return (
                   <div key={d.id} className="grid grid-cols-[120px_1fr] gap-3 border border-white/15 p-3">
-                    <div className="relative aspect-square overflow-hidden border border-white/10 bg-zinc-900">
+                    <button
+                      type="button"
+                      onClick={() => setDraftModalOpen(true)}
+                      aria-label={`Открыть окно загрузки — ${d.artist || "черновик"}`}
+                      className="group relative aspect-square overflow-hidden border border-white/10 bg-zinc-900 transition hover:border-lime-400"
+                    >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={d.imageUrl || "/placeholder.svg"}
                         alt={d.artist || "черновик"}
                         crossOrigin="anonymous"
-                        className="h-full w-full object-cover"
+                        className="h-full w-full object-cover transition group-hover:opacity-70"
                       />
                       <span
                         className="absolute left-1 top-1 bg-black/70 px-1.5 text-lime-400"
@@ -306,7 +318,13 @@ export function AdminDashboard({
                       >
                         ЧЕРНОВИК
                       </span>
-                    </div>
+                      <span
+                        className="absolute inset-0 flex items-center justify-center bg-black/50 text-lime-400 opacity-0 transition group-hover:opacity-100"
+                        style={{ ...MONO, fontSize: 10, letterSpacing: "0.1em" }}
+                      >
+                        ОТКРЫТЬ
+                      </span>
+                    </button>
                     <div className="flex flex-col justify-between gap-2" style={MONO}>
                       <div>
                         <div className="text-white" style={{ fontSize: 13 }}>
@@ -345,6 +363,20 @@ export function AdminDashboard({
                 )
               })}
             </div>
+
+            {/* Shared upload modal (same as gallery / artists / crews),
+                opened by clicking a draft photo. It loads all drafts itself. */}
+            <AdminAddPieceButton
+              variant="hidden"
+              open={draftModalOpen}
+              onOpenChange={(next) => {
+                setDraftModalOpen(next)
+                // Sync the cards with any edits made inside the modal.
+                if (!next) router.refresh()
+              }}
+              crewOptions={crewNames}
+              artistOptions={artistNames}
+            />
           </div>
         )}
 

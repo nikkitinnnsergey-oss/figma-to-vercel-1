@@ -330,16 +330,28 @@ export function AdminAddPieceButton({
   artistOptions,
   variant = "default",
   label = "ДОБАВИТЬ ФОТО",
+  open: controlledOpen,
+  onOpenChange,
 }: {
   defaultCrew?: string
   defaultArtist?: string
   crewOptions: string[]
   artistOptions: string[]
-  variant?: "default" | "overlay"
+  variant?: "default" | "overlay" | "hidden"
   label?: string
+  // Optional controlled mode: let a parent open/close the modal (e.g. clicking
+  // a draft thumbnail in the admin dashboard). With variant="hidden" no trigger
+  // button is rendered — only the modal.
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }) {
   const router = useRouter()
-  const [open, setOpen] = useState(false)
+  const [openState, setOpenState] = useState(false)
+  const open = controlledOpen ?? openState
+  const setOpen = (value: boolean) => {
+    if (onOpenChange) onOpenChange(value)
+    else setOpenState(value)
+  }
   const [items, setItems] = useState<UploadItem[]>([])
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -509,7 +521,7 @@ export function AdminAddPieceButton({
 
   return (
     <>
-      {variant === "overlay" ? (
+      {variant === "hidden" ? null : variant === "overlay" ? (
         <button
           type="button"
           onClick={(e) => {
