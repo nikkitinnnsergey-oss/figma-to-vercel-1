@@ -77,6 +77,23 @@ export async function deleteSubmission(id: number) {
   revalidatePath("/admin")
 }
 
+// Edit a pending submission's metadata before approving it (image stays as is).
+export async function updateSubmission(id: number, formData: FormData) {
+  await requireAdmin()
+  const yearRaw = (formData.get("year") as string)?.trim()
+  await db
+    .update(submissions)
+    .set({
+      artist: (formData.get("artist") as string)?.trim() || null,
+      crew: (formData.get("crew") as string)?.trim() || null,
+      year: yearRaw ? Number.parseInt(yearRaw, 10) : null,
+      type: (formData.get("type") as string) || null,
+      location: (formData.get("location") as string)?.trim() || null,
+    })
+    .where(eq(submissions.id, id))
+  revalidatePath("/admin")
+}
+
 // ---- Admin adds content directly ----
 export async function addPiece(formData: FormData) {
   await requireAdmin()

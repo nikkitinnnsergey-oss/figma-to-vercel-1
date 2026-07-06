@@ -8,10 +8,12 @@ import {
   approveSubmission,
   rejectSubmission,
   deleteSubmission,
+  updateSubmission,
   addPiece,
   addVideo,
   deletePiece,
   deleteVideo,
+  updatePiece,
   publishDraft,
   deleteDraft,
 } from "@/app/actions/admin"
@@ -69,25 +71,6 @@ function formatExposure(t?: number | null) {
   return t >= 1 ? `${t}s` : `1/${Math.round(1 / t)}s`
 }
 
-// Adapts a published piece into the Sub shape the Lightbox expects.
-function pieceToSub(p: Piece): Sub {
-  return {
-    id: p.id,
-    kind: "photo",
-    title: p.title,
-    artist: p.artist,
-    crew: p.crew ?? null,
-    year: p.year,
-    type: p.type,
-    location: p.location ?? null,
-    note: p.note ?? null,
-    imageUrl: p.imageUrl,
-    videoUrl: null,
-    contact: null,
-    meta: p.meta ?? null,
-    status: "approved",
-  }
-}
 type Piece = {
   id: number
   title: string
@@ -123,9 +106,29 @@ type Draft = {
 
 type Tab = "pending" | "drafts" | "add" | "content" | "feedback"
 
+// The editing window can target either a pending submission or a published piece.
+type EditTarget = { mode: "submission"; data: Sub } | { mode: "piece"; data: Piece }
+
 // Human-readable label for a piece type id.
 function typeLabel(id: string) {
   return TYPES.find((t) => t.id === id)?.label ?? id
+}
+
+// Group pieces by a key (crew or artist), preserving order and bucketing empties.
+function groupPieces(pieces: Piece[], by: "crew" | "artist", emptyLabel: string) {
+  const groups = new Map<string, Piece[]>()
+  for (const p of pieces) {
+    const raw = by === "crew" ? p.crew : p.artist
+    const key = (raw ?? "").trim() || emptyLabel
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key)!.push(p)
+  }
+  // Alphabetical, but keep the "no crew/artist" bucket last.
+  return [...groups.entries()].sort(([a], [b]) => {
+    if (a === emptyLabel) return 1
+    if (b === emptyLabel) return -1
+    return a.localeCompare(b, "ru")
+  })
 }
 
 export function AdminDashboard({
@@ -150,8 +153,9 @@ export function AdminDashboard({
   const router = useRouter()
   const [tab, setTab] = useState<Tab>("pending")
   const [isPending, startTransition] = useTransition()
-  const [preview, setPreview] = useState<Sub | null>(null)
   const [draftModalOpen, setDraftModalOpen] = useState(false)
+  // Editing window (same "all parameters" modal) for a submission or a piece.
+  const [editTarget, setEditTarget] = useState<EditTarget | null>(null)
   const pending = subs.filter((s) => s.status === "pending")
   const unreadFeedback = feedback.filter((f) => f.status === "new").length
 
@@ -224,9 +228,9 @@ export function AdminDashboard({
                 {s.imageUrl ? (
                   <button
                     type="button"
-                    onClick={() => setPreview(s)}
+                    onClick={() => setEditTarget({ mode: "submission", data: s })}
                     className="group relative aspect-video overflow-hidden border border-white/10 bg-zinc-900"
-                    title="Открыть в полном размере"
+                    title="Открыть окно редактирования"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={s.imageUrl || "/placeholder.svg"} alt={s.title} crossOrigin="anonymous" className="h-full w-full object-cover" />
@@ -389,45 +393,42 @@ export function AdminDashboard({
 
         {tab === "content" && (
           <div className="space-y-10">
-            <div>
-              <h2 className="mb-4 text-xl" style={IMPACT}>
+            <div className="space-y-10">
+              <h2 className="text-xl" style={IMPACT}>
                 РАБОТЫ ({pieces.length})
               </h2>
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                {pieces.map((p) => (
-                  <div key={p.id} className="group relative border border-white/10">
-                    <button
-                      type="button"
-                      onClick={() => setPreview(pieceToSub(p))}
-                      className="block w-full text-left"
-                      title="Открыть метаданные"
-                    >
-                      <div className="relative aspect-square w-full overflow-hidden bg-zinc-900">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={p.imageUrl || "/placeholder.svg"} alt={p.title} crossOrigin="anonymous" className="h-full w-full object-cover" />
-                        <span
-                          className="absolute inset-0 flex items-center justify-center bg-black/60 text-lime-400 opacity-0 transition group-hover:opacity-100"
-                          style={{ ...MONO, fontSize: 11 }}
-                        >
-                          ОТКРЫТЬ
-                        </span>
-                      </div>
-                      <div className="p-2" style={{ ...MONO, fontSize: 11 }}>
-                        <div className="truncate text-white">{p.title}</div>
-                        <div className="truncate text-white/40">{p.artist}</div>
-                      </div>
-                    </button>
-                    <button
-                      disabled={isPending}
-                      onClick={() => run(() => deletePiece(p.id))}
-                      className="absolute right-1 top-1 bg-red-500/80 px-2 py-1 text-black opacity-0 transition group-hover:opacity-100"
-                      style={{ ...MONO, fontSize: 10 }}
-                    >
-                      УДАЛИТЬ
-                    </button>
-                  </div>
+              <p className="text-white/40" style={{ ...MONO, fontSize: 12 }}>
+                Работы сгруппированы по командам и по художникам. Нажмите на любое фото, чтобы открыть окно
+                редактирования со всеми параметрами.
+              </p>
+
+              <section className="space-y-6">
+                <h3 className="text-lime-400" style={{ ...MONO, fontSize: 12, letterSpacing: "0.2em" }}>
+                  ПО КОМАНДАМ
+                </h3>
+                {groupPieces(pieces, "crew", "БЕЗ КОМАНДЫ").map(([name, list]) => (
+                  <PieceGroup
+                    key={`crew-${name}`}
+                    name={name}
+                    pieces={list}
+                    onOpen={(p) => setEditTarget({ mode: "piece", data: p })}
+                  />
                 ))}
-              </div>
+              </section>
+
+              <section className="space-y-6">
+                <h3 className="text-lime-400" style={{ ...MONO, fontSize: 12, letterSpacing: "0.2em" }}>
+                  ПО ХУДОЖНИКАМ
+                </h3>
+                {groupPieces(pieces, "artist", "БЕЗ ХУДОЖНИКА").map(([name, list]) => (
+                  <PieceGroup
+                    key={`artist-${name}`}
+                    name={name}
+                    pieces={list}
+                    onOpen={(p) => setEditTarget({ mode: "piece", data: p })}
+                  />
+                ))}
+              </section>
             </div>
             <div>
               <h2 className="mb-4 text-xl" style={IMPACT}>
@@ -519,35 +520,160 @@ export function AdminDashboard({
         )}
       </main>
 
-      {preview && preview.imageUrl && (
-        <Lightbox sub={preview} onClose={() => setPreview(null)} />
+      {editTarget && (
+        <EditModal
+          target={editTarget}
+          crewOptions={crewNames}
+          artistOptions={artistNames}
+          onClose={(changed) => {
+            setEditTarget(null)
+            if (changed) router.refresh()
+          }}
+        />
       )}
     </div>
   )
 }
 
-function Lightbox({ sub, onClose }: { sub: Sub; onClose: () => void }) {
+// A group of pieces (one crew or one artist) as a labeled thumbnail grid.
+function PieceGroup({
+  name,
+  pieces,
+  onOpen,
+}: {
+  name: string
+  pieces: Piece[]
+  onOpen: (p: Piece) => void
+}) {
+  return (
+    <div>
+      <div className="mb-2 flex items-center gap-2" style={MONO}>
+        <span className="text-white" style={{ fontSize: 13 }}>
+          {name}
+        </span>
+        <span className="text-white/30" style={{ fontSize: 11 }}>
+          ({pieces.length})
+        </span>
+      </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {pieces.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            onClick={() => onOpen(p)}
+            className="group relative block w-full border border-white/10 text-left"
+            title="Открыть окно редактирования"
+          >
+            <div className="relative aspect-square w-full overflow-hidden bg-zinc-900">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={p.imageUrl || "/placeholder.svg"}
+                alt={p.title}
+                crossOrigin="anonymous"
+                className="h-full w-full object-cover"
+              />
+              <span
+                className="absolute inset-0 flex items-center justify-center bg-black/60 text-lime-400 opacity-0 transition group-hover:opacity-100"
+                style={{ ...MONO, fontSize: 11 }}
+              >
+                ОТКРЫТЬ
+              </span>
+            </div>
+            <div className="p-2" style={{ ...MONO, fontSize: 11 }}>
+              <div className="truncate text-white">{p.title}</div>
+              <div className="truncate text-white/40">{p.artist}</div>
+            </div>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// Shared editing window for both a pending submission and a published piece.
+// Shows the photo, all editable parameters, EXIF metadata, download, and the
+// relevant actions (approve/reject for submissions, delete for pieces).
+function EditModal({
+  target,
+  crewOptions,
+  artistOptions,
+  onClose,
+}: {
+  target: EditTarget
+  crewOptions: string[]
+  artistOptions: string[]
+  onClose: (changed: boolean) => void
+}) {
+  const data = target.data
+  const isSubmission = target.mode === "submission"
+  const imageUrl = data.imageUrl
+  const title = data.title
+
+  const [artist, setArtist] = useState(data.artist ?? "")
+  const [crew, setCrew] = useState(data.crew ?? "")
+  const [year, setYear] = useState(data.year != null ? String(data.year) : "")
+  const [type, setType] = useState(data.type ?? "train")
+  const [location, setLocation] = useState(data.location ?? "")
+  const [error, setError] = useState<string | null>(null)
   const [downloading, setDownloading] = useState(false)
+  const [isPending, startTransition] = useTransition()
 
   let meta: Meta = {}
   try {
-    meta = sub.meta ? (JSON.parse(sub.meta) as Meta) : {}
+    meta = data.meta ? (JSON.parse(data.meta) as Meta) : {}
   } catch {
     meta = {}
   }
 
+  // Ensure the current type is always selectable even if it predates TYPES.
+  const typeIds = TYPES.filter((t) => t.id !== "all").map((t) => t.id)
+  const typeChoices = type && !typeIds.includes(type) ? [type, ...typeIds] : typeIds
+
+  function buildFd() {
+    const fd = new FormData()
+    fd.set("artist", artist.trim())
+    fd.set("crew", crew.trim())
+    fd.set("year", year.trim())
+    fd.set("type", type)
+    fd.set("location", location.trim())
+    return fd
+  }
+
+  async function persist() {
+    const fd = buildFd()
+    if (isSubmission) await updateSubmission(data.id, fd)
+    else await updatePiece(data.id, fd)
+  }
+
+  function run(fn: () => Promise<void>) {
+    startTransition(async () => {
+      setError(null)
+      try {
+        await fn()
+        onClose(true)
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Ошибка")
+      }
+    })
+  }
+
+  function onDelete() {
+    if (!confirm(isSubmission ? "Удалить заявку?" : `Удалить работу «${title}»?`)) return
+    run(() => (isSubmission ? deleteSubmission(data.id) : deletePiece(data.id)))
+  }
+
   async function handleDownload() {
-    if (!sub.imageUrl) return
+    if (!imageUrl) return
     setDownloading(true)
     try {
-      const url = `${sub.imageUrl}${sub.imageUrl.includes("?") ? "&" : "?"}download=1`
+      const url = `${imageUrl}${imageUrl.includes("?") ? "&" : "?"}download=1`
       const res = await fetch(url)
       if (!res.ok) throw new Error("fetch failed")
       const blob = await res.blob()
       const objectUrl = URL.createObjectURL(blob)
       const a = document.createElement("a")
       a.href = objectUrl
-      a.download = meta.fileName || sub.title || "original"
+      a.download = meta.fileName || title || "original"
       document.body.appendChild(a)
       a.click()
       a.remove()
@@ -564,7 +690,7 @@ function Lightbox({ sub, onClose }: { sub: Sub; onClose: () => void }) {
     ["Размер файла", meta.fileSize ? formatBytes(meta.fileSize) : null],
     ["Формат", meta.mimeType ?? null],
     ["Разрешение", meta.width && meta.height ? `${meta.width} × ${meta.height} px` : null],
-    ["Дата ��ъёмки", meta.dateTaken ? new Date(meta.dateTaken).toLocaleString("ru-RU") : null],
+    ["Дата съёмки", meta.dateTaken ? new Date(meta.dateTaken).toLocaleString("ru-RU") : null],
     ["Камера", [meta.cameraMake, meta.cameraModel].filter(Boolean).join(" ") || null],
     ["Объектив", meta.lens ?? null],
     ["ISO", meta.iso != null ? String(meta.iso) : null],
@@ -572,13 +698,15 @@ function Lightbox({ sub, onClose }: { sub: Sub; onClose: () => void }) {
     ["Выдержка", formatExposure(meta.exposureTime)],
     ["Фокусное", meta.focalLength != null ? `${meta.focalLength} мм` : null],
     ["GPS", meta.gpsLat != null && meta.gpsLng != null ? `${meta.gpsLat.toFixed(5)}, ${meta.gpsLng.toFixed(5)}` : null],
-  ]
-  const hasExif = rows.some(([label, v]) => v && !["Файл", "Размер файла", "Формат"].includes(label))
+  ].filter(([, v]) => v) as [string, string | null][]
+
+  const fieldCls =
+    "w-full border border-white/20 bg-black px-3 py-2 text-white placeholder:text-white/30 focus:border-lime-400 focus:outline-none"
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
-      onClick={onClose}
+      onClick={() => onClose(false)}
       role="dialog"
       aria-modal="true"
     >
@@ -586,48 +714,209 @@ function Lightbox({ sub, onClose }: { sub: Sub; onClose: () => void }) {
         className="flex max-h-[90vh] w-full max-w-6xl flex-col gap-4 overflow-auto md:flex-row"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex-1">
+        <div className="flex flex-1 flex-col gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={sub.imageUrl || "/placeholder.svg"}
-            alt={sub.title}
+            src={imageUrl || "/placeholder.svg"}
+            alt={title}
             crossOrigin="anonymous"
-            className="max-h-[85vh] w-full object-contain"
+            className="max-h-[70vh] w-full object-contain"
           />
+          {imageUrl && (
+            <button
+              type="button"
+              onClick={handleDownload}
+              disabled={downloading}
+              className="self-start border border-white/20 px-4 py-2 text-white/70 transition hover:border-lime-400 hover:text-lime-400 disabled:opacity-50"
+              style={{ ...MONO, fontSize: 11 }}
+            >
+              {downloading ? "ЗАГРУЗКА…" : "СКАЧАТЬ ОРИГИНАЛ"}
+            </button>
+          )}
         </div>
-        <div className="w-full shrink-0 border border-white/15 bg-black p-4 md:w-80" style={MONO}>
-          <div className="mb-3 flex items-center justify-between">
+
+        <div className="w-full shrink-0 border border-white/15 bg-black p-4 md:w-96" style={MONO}>
+          <div className="mb-4 flex items-center justify-between">
             <span className="text-lg text-white" style={IMPACT}>
-              МЕТАДАННЫЕ
+              РЕДАКТИРОВАНИЕ
             </span>
-            <button onClick={onClose} className="text-white/50 hover:text-white" style={{ fontSize: 18 }} aria-label="Закрыть">
+            <button
+              onClick={() => onClose(false)}
+              className="text-white/50 hover:text-white"
+              style={{ fontSize: 18 }}
+              aria-label="Закрыть"
+            >
               ✕
             </button>
           </div>
-          <dl className="space-y-2" style={{ fontSize: 12 }}>
-            {rows
-              .filter(([, v]) => v)
-              .map(([label, v]) => (
-                <div key={label} className="flex justify-between gap-3 border-b border-white/5 pb-1">
-                  <dt className="text-white/40">{label}</dt>
-                  <dd className="text-right text-white/80">{v}</dd>
-                </div>
+
+          <div className="space-y-3">
+            <label className="block">
+              <span className="tracking-widest text-white/40" style={{ fontSize: 10 }}>
+                ХУДОЖНИК
+              </span>
+              <input
+                value={artist}
+                onChange={(e) => setArtist(e.target.value)}
+                list="admin-edit-artists"
+                className={fieldCls}
+                style={{ fontSize: 13 }}
+              />
+            </label>
+            <label className="block">
+              <span className="tracking-widest text-white/40" style={{ fontSize: 10 }}>
+                КОМАНДА
+              </span>
+              <input
+                value={crew}
+                onChange={(e) => setCrew(e.target.value)}
+                list="admin-edit-crews"
+                className={fieldCls}
+                style={{ fontSize: 13 }}
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className="tracking-widest text-white/40" style={{ fontSize: 10 }}>
+                  ГОД
+                </span>
+                <input
+                  value={year}
+                  onChange={(e) => setYear(e.target.value)}
+                  type="number"
+                  min={1990}
+                  max={2100}
+                  className={fieldCls}
+                  style={{ fontSize: 13 }}
+                />
+              </label>
+              <label className="block">
+                <span className="tracking-widest text-white/40" style={{ fontSize: 10 }}>
+                  ТИП
+                </span>
+                <select
+                  value={type}
+                  onChange={(e) => setType(e.target.value)}
+                  className={fieldCls}
+                  style={{ fontSize: 13 }}
+                >
+                  {typeChoices.map((id) => (
+                    <option key={id} value={id} className="bg-black">
+                      {typeLabel(id)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <label className="block">
+              <span className="tracking-widest text-white/40" style={{ fontSize: 10 }}>
+                ЛОКАЦИЯ
+              </span>
+              <input
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                className={fieldCls}
+                style={{ fontSize: 13 }}
+              />
+            </label>
+
+            <datalist id="admin-edit-artists">
+              {artistOptions.map((a) => (
+                <option key={a} value={a} />
               ))}
-          </dl>
-          {!hasExif && (
-            <p className="mt-3 text-white/30" style={{ fontSize: 11 }}>
-              EXIF-данные в этом файле отсутствуют (могли быть удалены при пересылке).
-            </p>
-          )}
-          <button
-            type="button"
-            onClick={handleDownload}
-            disabled={downloading}
-            className="mt-4 block w-full bg-lime-400 px-4 py-2 text-center text-black hover:bg-lime-300 disabled:opacity-50"
-            style={{ fontSize: 11 }}
-          >
-            {downloading ? "ЗАГРУЗКА…" : "СКАЧАТЬ ОРИГИНАЛ"}
-          </button>
+            </datalist>
+            <datalist id="admin-edit-crews">
+              {crewOptions.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+
+            {error && (
+              <p className="border border-red-500/40 bg-red-500/10 px-3 py-2 text-red-400" style={{ fontSize: 12 }}>
+                {error}
+              </p>
+            )}
+
+            {isSubmission ? (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={() => run(async () => { await persist(); await approveSubmission(data.id) })}
+                  className="w-full bg-lime-400 px-4 py-3 text-black transition hover:bg-lime-300 disabled:opacity-50"
+                  style={{ letterSpacing: "0.15em", fontSize: 12 }}
+                >
+                  СОХРАНИТЬ И ОДОБРИТЬ
+                </button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => run(() => persist())}
+                    className="border border-white/20 px-4 py-2 text-white/80 transition hover:border-lime-400 hover:text-lime-400 disabled:opacity-50"
+                    style={{ fontSize: 11 }}
+                  >
+                    СОХРАНИТЬ
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => run(() => rejectSubmission(data.id))}
+                    className="border border-white/20 px-4 py-2 text-white/80 transition hover:border-red-500 hover:text-red-400 disabled:opacity-50"
+                    style={{ fontSize: 11 }}
+                  >
+                    ОТКЛОНИТЬ
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={onDelete}
+                  className="w-full border border-red-500/40 px-4 py-2 text-red-400 transition hover:bg-red-500 hover:text-white disabled:opacity-50"
+                  style={{ fontSize: 11 }}
+                >
+                  УДАЛИТЬ ЗАЯВКУ
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={() => run(() => persist())}
+                  className="w-full bg-lime-400 px-4 py-3 text-black transition hover:bg-lime-300 disabled:opacity-50"
+                  style={{ letterSpacing: "0.15em", fontSize: 12 }}
+                >
+                  СОХРАНИТЬ
+                </button>
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={onDelete}
+                  className="w-full border border-red-500/40 px-4 py-2 text-red-400 transition hover:bg-red-500 hover:text-white disabled:opacity-50"
+                  style={{ fontSize: 11 }}
+                >
+                  УДАЛИТЬ РАБОТУ
+                </button>
+              </div>
+            )}
+
+            {rows.length > 0 && (
+              <details className="mt-2 border-t border-white/10 pt-3">
+                <summary className="cursor-pointer text-white/40" style={{ fontSize: 11 }}>
+                  МЕТАДАННЫЕ
+                </summary>
+                <dl className="mt-2 space-y-2" style={{ fontSize: 12 }}>
+                  {rows.map(([label, v]) => (
+                    <div key={label} className="flex justify-between gap-3 border-b border-white/5 pb-1">
+                      <dt className="text-white/40">{label}</dt>
+                      <dd className="text-right text-white/80">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </details>
+            )}
+          </div>
         </div>
       </div>
     </div>
