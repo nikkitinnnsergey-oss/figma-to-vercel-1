@@ -691,8 +691,21 @@ function PieceGroup({
               </span>
             </div>
             <div className="p-2" style={{ ...MONO, fontSize: 11 }}>
-              <div className="truncate text-white">{p.title}</div>
-              <div className="truncate text-white/40">{p.artist}</div>
+              <div className="truncate text-white">
+                {p.artist}
+                {p.crew ? (
+                  <>
+                    {" · "}
+                    <span className="text-lime-400">
+                      {p.crew}
+                      {p.crew2 ? ` · ${p.crew2}` : ""}
+                    </span>
+                  </>
+                ) : (
+                  ""
+                )}
+                {p.year ? ` · ${p.year}` : ""}
+              </div>
             </div>
           </button>
         ))}
