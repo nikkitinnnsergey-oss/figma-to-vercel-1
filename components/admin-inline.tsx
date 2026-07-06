@@ -4,7 +4,7 @@ import type React from "react"
 import { useState, useTransition, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { Plus, Pencil, Trash2, X, Upload } from "lucide-react"
-import { MONO, IMPACT, TYPES, type Piece } from "@/lib/pieces-data"
+import { MONO, IMPACT, TYPES, LOCATIONS, type Piece } from "@/lib/pieces-data"
 import { addPiece, updatePiece, deletePiece, addCrew, addArtist } from "@/app/actions/admin"
 
 // Uploads a file through the server (/api/admin-upload) with XHR so we can
@@ -151,7 +151,18 @@ function PieceFields({
       </Field>
       <div className="sm:col-span-2">
         <Field label="Локация">
-          <input name="location" defaultValue={defaults?.location ?? ""} className={inputCls} style={{ fontSize: 13 }} />
+          <input
+            name="location"
+            list="admin-location-options"
+            defaultValue={defaults?.location ?? ""}
+            className={inputCls}
+            style={{ fontSize: 13 }}
+          />
+          <datalist id="admin-location-options">
+            {LOCATIONS.map((loc) => (
+              <option key={loc} value={loc} />
+            ))}
+          </datalist>
         </Field>
       </div>
     </div>
@@ -272,6 +283,7 @@ function UploadCard({
         <input
           value={item.location}
           onChange={(e) => onChange(item.id, { location: e.target.value })}
+          list="admin-location-options"
           placeholder="ЛОКАЦИЯ"
           disabled={disabled}
           className={`${smallInput} col-span-2`}
@@ -426,6 +438,11 @@ export function AdminAddPieceButton({
           <datalist id="admin-crew-options">
             {crewOptions.map((c) => (
               <option key={c} value={c} />
+            ))}
+          </datalist>
+          <datalist id="admin-location-options">
+            {LOCATIONS.map((loc) => (
+              <option key={loc} value={loc} />
             ))}
           </datalist>
 
