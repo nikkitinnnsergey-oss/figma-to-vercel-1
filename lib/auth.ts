@@ -33,14 +33,15 @@ export const auth = betterAuth({
       maxAge: 60 * 60 * 24, // 1 day
     },
   },
-  ...(process.env.NODE_ENV === "development"
-    ? {
-        advanced: {
-          defaultCookieAttributes: {
-            sameSite: "none" as const,
-            secure: true,
-          },
-        },
-      }
-    : {}),
+  advanced: {
+    // Превью v0 и деплой открываются внутри кросс-доменного iframe.
+    // Браузеры (Chrome CHIPS) сохраняют cookie в стороннем iframe только с
+    // SameSite=None; Secure; Partitioned — иначе session-cookie не пишется и
+    // из админки выбрасывает. Ставим эти атрибуты всегда (HTTPS-контекст).
+    defaultCookieAttributes: {
+      sameSite: "none" as const,
+      secure: true,
+      partitioned: true,
+    },
+  },
 })
