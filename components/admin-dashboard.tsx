@@ -17,7 +17,7 @@ import {
   publishDraft,
   deleteDraft,
 } from "@/app/actions/admin"
-import { TYPES } from "@/lib/pieces-data"
+import { TYPES, LOCATIONS } from "@/lib/pieces-data"
 import { markFeedbackRead, deleteFeedback } from "@/app/actions/feedback"
 import { AdminAddPieceButton } from "@/components/admin-inline"
 
@@ -398,7 +398,7 @@ export function AdminDashboard({
                 РАБОТЫ ({pieces.length})
               </h2>
               <p className="text-white/40" style={{ ...MONO, fontSize: 12 }}>
-                Работы сгруппированы по командам и по художникам. Нажмите на любое фото, чтобы открыть окно
+                Работы сгруппированы по командам и по художникам. Нажмите на любое фото, чтоб�� открыть окно
                 редактирования со всеми параметрами.
               </p>
 
@@ -815,6 +815,7 @@ function EditModal({
               <input
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
+                list="admin-edit-locations"
                 className={fieldCls}
                 style={{ fontSize: 13 }}
               />
@@ -828,6 +829,11 @@ function EditModal({
             <datalist id="admin-edit-crews">
               {crewOptions.map((c) => (
                 <option key={c} value={c} />
+              ))}
+            </datalist>
+            <datalist id="admin-edit-locations">
+              {LOCATIONS.map((loc) => (
+                <option key={loc} value={loc} />
               ))}
             </datalist>
 
@@ -990,7 +996,12 @@ function AddPieceForm({ onDone }: { onDone: () => void }) {
           </select>
         </label>
       </div>
-      <AdminInput name="location" label="Локация" />
+      <AdminInput name="location" label="Локация" list="add-piece-locations" />
+      <datalist id="add-piece-locations">
+        {LOCATIONS.map((loc) => (
+          <option key={loc} value={loc} />
+        ))}
+      </datalist>
       <AdminInput name="imageUrl" label="Ссылка на изображение (или файл ниже)" />
       <label className="flex flex-col gap-1">
         <span className="tracking-widest text-white/40" style={{ ...MONO, fontSize: 10 }}>
@@ -1066,11 +1077,13 @@ function AdminInput({
   label,
   type = "text",
   required,
+  list,
 }: {
   name: string
   label: string
   type?: string
   required?: boolean
+  list?: string
 }) {
   return (
     <label className="flex flex-col gap-1">
@@ -1081,6 +1094,7 @@ function AdminInput({
         name={name}
         type={type}
         required={required}
+        list={list}
         className="border border-white/20 bg-black px-3 py-2 text-white focus:border-lime-400 focus:outline-none"
         style={{ ...MONO, fontSize: 13 }}
       />

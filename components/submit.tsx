@@ -13,6 +13,7 @@ import {
 } from "@/app/actions/public"
 import { upload } from "@vercel/blob/client"
 import { ZoomableImage } from "@/components/zoomable-image"
+import { LOCATIONS } from "@/lib/pieces-data"
 import { AdminAddPieceButton } from "@/components/admin-inline"
 import exifr from "exifr"
 
@@ -476,7 +477,12 @@ export function Submit({
               </Field>
             </div>
             <Field label="Локация">
-              <Input name="location" placeholder="ст. Реутово" />
+              <Input name="location" placeholder="ст. Реутово" list="submit-location-options" />
+              <datalist id="submit-location-options">
+                {LOCATIONS.map((loc) => (
+                  <option key={loc} value={loc} />
+                ))}
+              </datalist>
             </Field>
             <Field label="Контакт (необязательно)">
               <Input name="contact" placeholder="telegram / email" />
