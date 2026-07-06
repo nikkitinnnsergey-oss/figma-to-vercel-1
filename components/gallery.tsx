@@ -3,7 +3,7 @@
 import type React from "react"
 import { useMemo, useState, useEffect } from "react"
 import { Filter, X } from "lucide-react"
-import { PIECES, TYPES, MONO, IMPACT, type Piece } from "@/lib/pieces-data"
+import { PIECES, TYPES, MONO, IMPACT, splitArtists, type Piece } from "@/lib/pieces-data"
 import { ZoomableImage } from "@/components/zoomable-image"
 import { AdminAddPieceButton, AdminPieceControls } from "@/components/admin-inline"
 
@@ -31,7 +31,11 @@ export function Gallery({
   const [sort, setSort] = useState<Sort>("year-desc")
   const [selected, setSelected] = useState<Piece | null>(null)
 
-  const artists = useMemo(() => ["all", ...Array.from(new Set(items.map((p) => p.artist)))], [items])
+  const artists = useMemo(() => {
+    const set = new Set<string>()
+    items.forEach((p) => splitArtists(p.artist).forEach((name) => set.add(name)))
+    return ["all", ...Array.from(set)]
+  }, [items])
   const crews = useMemo(() => {
     const set = new Set<string>()
     items.forEach((p) => {
@@ -48,7 +52,7 @@ export function Gallery({
   const filtered = useMemo(() => {
     const out = items.filter(
       (p) =>
-        (artist === "all" || p.artist === artist) &&
+        (artist === "all" || splitArtists(p.artist).includes(artist)) &&
         (crew === "all" || p.crew === crew || p.crew2 === crew) &&
         (year === "all" || String(p.year) === year) &&
         (type === "all" || p.type === type),

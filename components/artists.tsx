@@ -2,7 +2,7 @@
 
 import { useMemo } from "react"
 import Link from "next/link"
-import { PIECES, MONO, IMPACT, type Piece } from "@/lib/pieces-data"
+import { PIECES, MONO, IMPACT, splitArtists, type Piece } from "@/lib/pieces-data"
 import { SectionTitle } from "@/components/gallery"
 import { AdminAddCrewTile, AdminAddArtistTile, AdminAddPieceButton } from "@/components/admin-inline"
 
@@ -24,12 +24,15 @@ export function Artists({
       map.set(name, { count: 0, crews: new Set<string>(), years: [] })
     })
     items.forEach((p) => {
-      const e = map.get(p.artist) ?? { count: 0, crews: new Set<string>(), years: [] }
-      e.count++
-      if (p.crew && p.crew !== "—") e.crews.add(p.crew)
-      if (p.crew2 && p.crew2 !== "—") e.crews.add(p.crew2)
-      e.years.push(p.year)
-      map.set(p.artist, e)
+      // Работа может числиться за несколькими художниками — учитываем каждого.
+      splitArtists(p.artist).forEach((name) => {
+        const e = map.get(name) ?? { count: 0, crews: new Set<string>(), years: [] }
+        e.count++
+        if (p.crew && p.crew !== "—") e.crews.add(p.crew)
+        if (p.crew2 && p.crew2 !== "—") e.crews.add(p.crew2)
+        e.years.push(p.year)
+        map.set(name, e)
+      })
     })
     return Array.from(map.entries())
       .sort((a, b) => a[0].localeCompare(b[0], "ru"))
@@ -136,7 +139,7 @@ export function Crews({
       pieceCrews.forEach((name) => {
         const e = map.get(name) ?? { count: 0, artists: new Set<string>(), years: [] }
         e.count++
-        e.artists.add(p.artist)
+        splitArtists(p.artist).forEach((a) => e.artists.add(a))
         e.years.push(p.year)
         map.set(name, e)
       })

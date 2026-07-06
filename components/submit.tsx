@@ -13,8 +13,8 @@ import {
 } from "@/app/actions/public"
 import { upload } from "@vercel/blob/client"
 import { ZoomableImage } from "@/components/zoomable-image"
-import { LOCATIONS } from "@/lib/pieces-data"
-import { AdminAddPieceButton } from "@/components/admin-inline"
+import { LOCATIONS, joinArtists } from "@/lib/pieces-data"
+import { AdminAddPieceButton, ArtistFields } from "@/components/admin-inline"
 import exifr from "exifr"
 
 const MONO = { fontFamily: "'Courier New', monospace" }
@@ -241,7 +241,7 @@ export function Submit({
     try {
       const baseTitle = (formData.get("title") as string) || ""
       const common = {
-        artist: (formData.get("artist") as string) || undefined,
+        artist: joinArtists(formData.getAll("artist").map((v) => String(v))) || undefined,
         crew: (formData.get("crew") as string) || undefined,
         crew2: (formData.get("crew2") as string) || undefined,
         year: (formData.get("year") as string) || undefined,
@@ -453,9 +453,16 @@ export function Submit({
             <Field label="Название работы">
               <Input name="title" placeholder="Burner Реутово" required />
             </Field>
-            <Field label="Художник / тег">
-              <Input name="artist" placeholder="ZEKS" />
-            </Field>
+            <div className="flex flex-col gap-1">
+              <span className="flex items-center gap-1 tracking-widest text-white/40" style={{ ...MONO, fontSize: 10 }}>
+                ХУДОЖНИКИ / ТЕГИ
+              </span>
+              <ArtistFields
+                inputClassName="w-full border border-white/20 bg-black px-3 py-2 text-white focus:border-lime-400 focus:outline-none"
+                inputStyle={{ ...MONO, fontSize: 13 }}
+                listId="submit-artist-options"
+              />
+            </div>
             <Field label="Команда">
               <Input name="crew" placeholder="GRK" />
             </Field>

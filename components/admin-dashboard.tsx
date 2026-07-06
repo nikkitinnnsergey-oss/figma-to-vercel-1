@@ -143,8 +143,10 @@ function groupPieces(pieces: Piece[], by: "crew" | "artist", emptyLabel: string)
       if (keys.length === 0) push(emptyLabel, p)
       else keys.forEach((key) => push(key, p))
     } else {
-      const key = (p.artist ?? "").trim() || emptyLabel
-      push(key, p)
+      // A piece can list several artists — show it under each of them.
+      const keys = splitArtists(p.artist)
+      if (keys.length === 0) push(emptyLabel, p)
+      else keys.forEach((key) => push(key, p))
     }
   }
   // Alphabetical, but keep the "no crew/artist" bucket last.
