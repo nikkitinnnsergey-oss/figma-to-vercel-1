@@ -10,13 +10,13 @@ export type Piece = {
 }
 
 export const PIECES: Piece[] = [
-  { id: "p1", title: "Reutovo Burner", artist: "УСБИ", crew: "INTRO", year: 2003, location: "ст. Реутово", type: "burner", image: "https://images.unsplash.com/photo-1551913902-c92207136625?w=900" },
+  { id: "p1", title: "Reutovo Burner", artist: "УСБИ", crew: "INTRO", year: 2003, location: "ст. Реутово", type: "panel", image: "https://images.unsplash.com/photo-1551913902-c92207136625?w=900" },
   { id: "p2", title: "Wholecar #1", artist: "ROKEY", crew: "INTRO", year: 2007, location: "депо Железнодорожная", type: "wholecar", image: "https://images.unsplash.com/photo-1561059488-916d69792237?w=900" },
   { id: "p3", title: "Kupavna Tag Wall", artist: "DEER", crew: "AGRES", year: 2011, location: "ст. Купавна", type: "tag", image: "https://images.unsplash.com/photo-1572639774970-7b85ae8b9a08?w=900" },
   { id: "p4", title: "Электричка ЭР2", artist: "BASD", crew: "ABTX", year: 2014, location: "перегон Кучино-Железнодорожная", type: "wholecar", image: "https://images.unsplash.com/photo-1499781350541-7783f6c6a0c8?w=900" },
   { id: "p5", title: "Throw-up серия", artist: "XAMS", crew: "SHADE", year: 2017, location: "ст. Балашиха", type: "throw-up", image: "https://images.unsplash.com/photo-1572507093724-3a4f59cdd72a?w=900" },
   { id: "p6", title: "Piece под мостом", artist: "ROBS", crew: "INTRO", year: 2019, location: "ст. Никольское", type: "piece", image: "https://images.unsplash.com/photo-1605721911519-3dfeb3be25e7?w=900" },
-  { id: "p7", title: "Ночной налёт", artist: "BZE", crew: "REBUS", year: 2021, location: "депо Реутово", type: "burner", image: "https://images.unsplash.com/photo-1567095761054-7a02e69e5c43?w=900" },
+  { id: "p7", title: "Ночной налёт", artist: "BZE", crew: "REBUS", year: 2021, location: "депо Реутово", type: "freight", image: "https://images.unsplash.com/photo-1567095761054-7a02e69e5c43?w=900" },
   { id: "p8", title: "Цвет 86", artist: "BZE", crew: "REBUS", year: 2023, location: "перегон Фрязево", type: "piece", image: "https://images.unsplash.com/photo-1517816743773-6e0fd518b4a6?w=900" },
   { id: "p9", title: "Train Bombing", artist: "POWER", crew: "REBUS", year: 2024, location: "ст. Кучино", type: "wholecar", image: "https://images.unsplash.com/photo-1533421644343-45b6a76876c0?w=900" },
   { id: "p10", title: "Свежак", artist: "ВЕДРО", crew: "KGM", year: 2025, location: "ст. Электроугли", type: "throw-up", image: "https://images.unsplash.com/photo-1547756536-cde3673fa2e5?w=900" },
@@ -46,10 +46,11 @@ export const VIDEOS: Video[] = [
 export const TYPES = [
   { id: "all", label: "ВСЁ" },
   { id: "piece", label: "PIECE" },
-  { id: "burner", label: "BURNER" },
   { id: "wholecar", label: "WHOLECAR" },
   { id: "throw-up", label: "THROW-UP" },
   { id: "tag", label: "TAG" },
+  { id: "freight", label: "FREIGHT" },
+  { id: "panel", label: "PANEL" },
 ]
 
 export const CREWS_LIST = [
