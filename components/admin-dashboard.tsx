@@ -694,18 +694,13 @@ function PieceGroup({
             </div>
             <div className="p-2" style={{ ...MONO, fontSize: 11 }}>
               <div className="truncate text-white">
-                {p.artist}
-                {p.crew ? (
-                  <>
-                    {" · "}
-                    <span className="text-lime-400">
-                      {p.crew}
-                      {p.crew2 ? ` · ${p.crew2}` : ""}
-                    </span>
-                  </>
-                ) : (
-                  ""
-                )}
+                {artistCrewPairs(p.artist, p.crew).map((pair, i) => (
+                  <span key={`${pair.artist}-${i}`}>
+                    {i > 0 ? " · " : ""}
+                    {pair.artist}
+                    {pair.crew ? <span className="text-lime-400">{` (${pair.crew})`}</span> : ""}
+                  </span>
+                ))}
                 {p.year ? ` · ${p.year}` : ""}
               </div>
             </div>
@@ -807,7 +802,7 @@ function EditModal({
       a.remove()
       URL.revokeObjectURL(objectUrl)
     } catch {
-      alert("Не удалось скачать файл. Попробуйте ещё раз.")
+      alert("Не удалось скачать файл. Попроб��йте ещё раз.")
     } finally {
       setDownloading(false)
     }
@@ -1102,9 +1097,19 @@ function AddPieceForm({ onDone }: { onDone: () => void }) {
         ДОБАВИТЬ РАБОТУ
       </h2>
       <AdminInput name="title" label="Название" required />
-      <AdminInput name="artist" label="Художник" required />
-      <AdminInput name="crew" label="Команда" />
-      <AdminInput name="crew2" label="Команда 2" />
+      <div className="block">
+        <span className="tracking-widest text-white/40" style={{ ...MONO, fontSize: 10 }}>
+          ХУДОЖНИКИ И КОМАНДЫ *
+        </span>
+        <div className="mt-1">
+          <ArtistCrewFields
+            inputClassName="border border-white/20 bg-black px-3 py-2 text-white focus:border-lime-400 focus:outline-none"
+            inputStyle={{ ...MONO, fontSize: 13 }}
+            artistListId="add-piece-artists"
+            crewListId="add-piece-crews"
+          />
+        </div>
+      </div>
       <div className="grid grid-cols-2 gap-3">
         <AdminInput name="year" label="Год" type="number" />
         <label className="flex flex-col gap-1">

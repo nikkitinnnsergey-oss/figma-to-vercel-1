@@ -2,7 +2,7 @@
 
 import { useMemo } from "react"
 import Link from "next/link"
-import { PIECES, MONO, IMPACT, splitArtists, type Piece } from "@/lib/pieces-data"
+import { PIECES, MONO, IMPACT, splitArtists, artistCrewPairs, type Piece } from "@/lib/pieces-data"
 import { SectionTitle } from "@/components/gallery"
 import { AdminAddCrewTile, AdminAddArtistTile, AdminAddPieceButton } from "@/components/admin-inline"
 
@@ -24,11 +24,12 @@ export function Artists({
       map.set(name, { count: 0, crews: new Set<string>(), years: [] })
     })
     items.forEach((p) => {
-      // Работа может числиться за несколькими художниками — учитываем каждого.
-      splitArtists(p.artist).forEach((name) => {
+      // Работа может числиться за несколькими художниками — учитываем каждого
+      // и добавляем ему только его команду (связь по позиции).
+      artistCrewPairs(p.artist, p.crew).forEach(({ artist: name, crew }) => {
         const e = map.get(name) ?? { count: 0, crews: new Set<string>(), years: [] }
         e.count++
-        if (p.crew && p.crew !== "—") e.crews.add(p.crew)
+        if (crew && crew !== "—") e.crews.add(crew)
         if (p.crew2 && p.crew2 !== "—") e.crews.add(p.crew2)
         e.years.push(p.year)
         map.set(name, e)
@@ -135,11 +136,22 @@ export function Crews({
       map.set(name, { count: 0, artists: new Set<string>(), years: [] })
     })
     items.forEach((p) => {
-      const pieceCrews = [p.crew, p.crew2].filter((c): c is string => !!c && c !== "—")
-      pieceCrews.forEach((name) => {
+      // Собираем художников по каждой команде в рамках работы (связь по позиции).
+      const byCrew = new Map<string, string[]>()
+      artistCrewPairs(p.artist, p.crew).forEach(({ artist, crew }) => {
+        if (!crew) return
+        const arr = byCrew.get(crew) ?? []
+        if (artist) arr.push(artist)
+        byCrew.set(crew, arr)
+      })
+      // Устаревшее второе поле команды — без привязки к конкретному художнику.
+      if (p.crew2 && p.crew2 !== "—" && !byCrew.has(p.crew2)) {
+        byCrew.set(p.crew2, splitArtists(p.artist))
+      }
+      byCrew.forEach((artistsInCrew, name) => {
         const e = map.get(name) ?? { count: 0, artists: new Set<string>(), years: [] }
         e.count++
-        splitArtists(p.artist).forEach((a) => e.artists.add(a))
+        artistsInCrew.forEach((a) => e.artists.add(a))
         e.years.push(p.year)
         map.set(name, e)
       })

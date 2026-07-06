@@ -4,6 +4,24 @@ import type React from "react"
 import { useMemo, useState, useEffect } from "react"
 import { Filter, X } from "lucide-react"
 import { PIECES, TYPES, MONO, IMPACT, splitArtists, artistCrewPairs, pieceCrews, type Piece } from "@/lib/pieces-data"
+
+// Показывает подписи «Художник (Команда)» для каждой связанной пары.
+// Художник — белым, команда — лаймовым в скобках. Год добавляется, если задан.
+function PieceCredit({ piece, withYear }: { piece: Piece; withYear?: boolean }) {
+  const pairs = artistCrewPairs(piece.artist, piece.crew)
+  return (
+    <>
+      {pairs.map((p, i) => (
+        <span key={`${p.artist}-${i}`}>
+          {i > 0 ? " · " : ""}
+          {p.artist}
+          {p.crew ? <span className="text-lime-400">{` (${p.crew})`}</span> : ""}
+        </span>
+      ))}
+      {withYear && piece.year ? ` · ${piece.year}` : ""}
+    </>
+  )
+}
 import { ZoomableImage } from "@/components/zoomable-image"
 import { AdminAddPieceButton, AdminPieceControls } from "@/components/admin-inline"
 
@@ -186,12 +204,8 @@ function Lightbox({ piece, onClose }: { piece: Piece; onClose: () => void }) {
       <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
         <div className="min-w-0">
           <div className="truncate text-white/60" style={{ ...MONO, fontSize: 12 }}>
-            {piece.artist} ·{" "}
-            <span className="text-lime-400">
-              {piece.crew}
-              {piece.crew2 ? ` · ${piece.crew2}` : ""}
-            </span>{" "}
-            · {piece.year}
+            <PieceCredit piece={piece} />
+            {piece.year ? ` · ${piece.year}` : ""}
             {piece.location ? ` · ${piece.location}` : ""}
           </div>
         </div>
@@ -248,12 +262,7 @@ function PieceCard({
       <div className="p-4">
         <div className="flex items-center justify-between text-white/60" style={{ ...MONO, fontSize: 12 }}>
           <span>
-            {piece.artist} ·{" "}
-            <span className="text-lime-400">
-              {piece.crew}
-              {piece.crew2 ? ` · ${piece.crew2}` : ""}
-            </span>
-            {piece.year ? ` · ${piece.year}` : ""}
+            <PieceCredit piece={piece} withYear />
           </span>
         </div>
         <div className="mt-1 text-white/40" style={{ ...MONO, fontSize: 11 }}>
