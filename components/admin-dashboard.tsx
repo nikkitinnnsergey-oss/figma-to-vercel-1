@@ -32,6 +32,7 @@ type Sub = {
   title: string
   artist: string | null
   crew: string | null
+  crew2: string | null
   year: number | null
   type: string | null
   location: string | null
@@ -78,6 +79,7 @@ type Piece = {
   title: string
   artist: string
   crew?: string | null
+  crew2?: string | null
   year: number | null
   location?: string | null
   note?: string | null
@@ -100,6 +102,7 @@ type Draft = {
   id: number
   artist: string
   crew: string
+  crew2: string
   year: string
   type: string
   location: string
@@ -129,11 +132,20 @@ function typeLabel(id: string) {
 // Group pieces by a key (crew or artist), preserving order and bucketing empties.
 function groupPieces(pieces: Piece[], by: "crew" | "artist", emptyLabel: string) {
   const groups = new Map<string, Piece[]>()
-  for (const p of pieces) {
-    const raw = by === "crew" ? p.crew : p.artist
-    const key = (raw ?? "").trim() || emptyLabel
+  const push = (key: string, p: Piece) => {
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key)!.push(p)
+  }
+  for (const p of pieces) {
+    if (by === "crew") {
+      // A piece can belong to up to two crews — show it under each of them.
+      const keys = [p.crew, p.crew2].map((c) => (c ?? "").trim()).filter(Boolean)
+      if (keys.length === 0) push(emptyLabel, p)
+      else keys.forEach((key) => push(key, p))
+    } else {
+      const key = (p.artist ?? "").trim() || emptyLabel
+      push(key, p)
+    }
   }
   // Alphabetical, but keep the "no crew/artist" bucket last.
   return [...groups.entries()].sort(([a], [b]) => {
@@ -268,7 +280,7 @@ export function AdminDashboard({
                     {s.title}
                   </div>
                   <div className="text-sm text-white/60">
-                    {[s.artist, s.crew, s.year, s.type, s.location].filter(Boolean).join(" · ")}
+                    {[s.artist, s.crew, s.crew2, s.year, s.type, s.location].filter(Boolean).join(" · ")}
                   </div>
                   {s.videoUrl && (
                     <a href={s.videoUrl} target="_blank" rel="noreferrer" className="block text-sm text-lime-400 hover:underline">
@@ -317,7 +329,7 @@ export function AdminDashboard({
             )}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {drafts.map((d) => {
-                const info = [d.artist, d.crew, d.year, typeLabel(d.type), d.location].filter(Boolean).join(" · ")
+                const info = [d.artist, d.crew, d.crew2, d.year, typeLabel(d.type), d.location].filter(Boolean).join(" · ")
                 return (
                   <div key={d.id} className="grid grid-cols-[120px_1fr] gap-3 border border-white/15 p-3">
                     <button
@@ -710,6 +722,7 @@ function EditModal({
 
   const [artist, setArtist] = useState(data.artist ?? "")
   const [crew, setCrew] = useState(data.crew ?? "")
+  const [crew2, setCrew2] = useState(data.crew2 ?? "")
   const [year, setYear] = useState(data.year != null ? String(data.year) : "")
   const [type, setType] = useState(data.type ?? "train")
   const [location, setLocation] = useState(data.location ?? "")
@@ -732,6 +745,7 @@ function EditModal({
     const fd = new FormData()
     fd.set("artist", artist.trim())
     fd.set("crew", crew.trim())
+    fd.set("crew2", crew2.trim())
     fd.set("year", year.trim())
     fd.set("type", type)
     fd.set("location", location.trim())
@@ -869,6 +883,18 @@ function EditModal({
               <input
                 value={crew}
                 onChange={(e) => setCrew(e.target.value)}
+                list="admin-edit-crews"
+                className={fieldCls}
+                style={{ fontSize: 13 }}
+              />
+            </label>
+            <label className="block">
+              <span className="tracking-widest text-white/40" style={{ fontSize: 10 }}>
+                КОМАНДА 2
+              </span>
+              <input
+                value={crew2}
+                onChange={(e) => setCrew2(e.target.value)}
                 list="admin-edit-crews"
                 className={fieldCls}
                 style={{ fontSize: 13 }}
@@ -1080,6 +1106,7 @@ function AddPieceForm({ onDone }: { onDone: () => void }) {
       <AdminInput name="title" label="Название" required />
       <AdminInput name="artist" label="Художник" required />
       <AdminInput name="crew" label="Команда" />
+      <AdminInput name="crew2" label="Команда 2" />
       <div className="grid grid-cols-2 gap-3">
         <AdminInput name="year" label="Год" type="number" />
         <label className="flex flex-col gap-1">

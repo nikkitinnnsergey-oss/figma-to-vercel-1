@@ -139,6 +139,15 @@ function PieceFields({
           ))}
         </datalist>
       </Field>
+      <Field label="Команда 2">
+        <input
+          name="crew2"
+          list="admin-crew-options"
+          defaultValue={defaults?.crew2 === "—" ? "" : (defaults?.crew2 ?? "")}
+          className={inputCls}
+          style={{ fontSize: 13 }}
+        />
+      </Field>
       <Field label="Год">
         <input
           name="year"
@@ -188,6 +197,7 @@ type UploadItem = {
   previewUrl: string
   artist: string
   crew: string
+  crew2: string
   year: string
   type: string
   location: string
@@ -268,6 +278,16 @@ function UploadCard({
           onBlur={() => onCommit(item.key)}
           list="admin-crew-options"
           placeholder="КОМАНДА"
+          disabled={busy}
+          className={smallInput}
+          style={{ fontSize: 12 }}
+        />
+        <input
+          value={item.crew2}
+          onChange={(e) => onChange(item.key, { crew2: e.target.value })}
+          onBlur={() => onCommit(item.key)}
+          list="admin-crew-options"
+          placeholder="КОМАНДА 2"
           disabled={busy}
           className={smallInput}
           style={{ fontSize: 12 }}
@@ -362,6 +382,7 @@ export function AdminAddPieceButton({
     const fd = new FormData()
     fd.set("artist", it.artist.trim())
     fd.set("crew", it.crew.trim())
+    fd.set("crew2", it.crew2.trim())
     fd.set("year", it.year)
     fd.set("type", it.type)
     fd.set("location", it.location.trim())
@@ -384,6 +405,7 @@ export function AdminAddPieceButton({
             previewUrl: d.imageUrl,
             artist: d.artist,
             crew: d.crew,
+            crew2: d.crew2,
             year: d.year,
             type: d.type,
             location: d.location,
@@ -423,6 +445,7 @@ export function AdminAddPieceButton({
         previewUrl,
         artist: defaultArtist ?? "",
         crew: defaultCrew ?? "",
+        crew2: "",
         year: "",
         type: "train",
         location: "",

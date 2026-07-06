@@ -26,6 +26,7 @@ export async function getGalleryItems(): Promise<Piece[]> {
     title: p.title,
     artist: p.artist,
     crew: p.crew ?? "—",
+    crew2: p.crew2 ?? undefined,
     year: p.year ?? 0,
     location: p.location ?? "",
     type: p.type,
@@ -35,13 +36,15 @@ export async function getGalleryItems(): Promise<Piece[]> {
 
 // Union of the curated crews table + crews mentioned on published pieces.
 export async function getCrewNames(): Promise<string[]> {
-  const [curated, fromPieces] = await Promise.all([
+  const [curated, fromPieces, fromPieces2] = await Promise.all([
     db.select({ name: crews.name }).from(crews),
     db.selectDistinct({ name: pieces.crew }).from(pieces),
+    db.selectDistinct({ name: pieces.crew2 }).from(pieces),
   ])
   const set = new Set<string>()
   curated.forEach((c) => c.name && set.add(c.name))
   fromPieces.forEach((p) => p.name && p.name !== "—" && set.add(p.name))
+  fromPieces2.forEach((p) => p.name && p.name !== "—" && set.add(p.name))
   return Array.from(set).sort((a, b) => a.localeCompare(b, "ru"))
 }
 
@@ -80,6 +83,7 @@ export type SubmissionInput = {
   title: string
   artist?: string
   crew?: string
+  crew2?: string
   year?: string
   type?: string
   location?: string
@@ -115,6 +119,7 @@ export async function createSubmission(input: SubmissionInput) {
       title,
       artist: input.artist?.trim() || null,
       crew: input.crew?.trim() || null,
+      crew2: input.crew2?.trim() || null,
       year: year != null && !Number.isNaN(year) ? year : null,
       type: input.type || null,
       location: input.location?.trim() || null,

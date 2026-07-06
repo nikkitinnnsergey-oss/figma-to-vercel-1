@@ -243,6 +243,7 @@ export function Submit({
       const common = {
         artist: (formData.get("artist") as string) || undefined,
         crew: (formData.get("crew") as string) || undefined,
+        crew2: (formData.get("crew2") as string) || undefined,
         year: (formData.get("year") as string) || undefined,
         type: (formData.get("type") as string) || undefined,
         location: (formData.get("location") as string) || undefined,
@@ -457,6 +458,9 @@ export function Submit({
             </Field>
             <Field label="Команда">
               <Input name="crew" placeholder="GRK" />
+            </Field>
+            <Field label="Команда 2">
+              <Input name="crew2" placeholder="ещё одна команда (необязательно)" />
             </Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Год">

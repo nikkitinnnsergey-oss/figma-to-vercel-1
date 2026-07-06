@@ -3,6 +3,7 @@ export type Piece = {
   title: string
   artist: string
   crew: string
+  crew2?: string
   year: number
   location: string
   type: string

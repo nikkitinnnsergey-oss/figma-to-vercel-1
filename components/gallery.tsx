@@ -32,7 +32,14 @@ export function Gallery({
   const [selected, setSelected] = useState<Piece | null>(null)
 
   const artists = useMemo(() => ["all", ...Array.from(new Set(items.map((p) => p.artist)))], [items])
-  const crews = useMemo(() => ["all", ...Array.from(new Set(items.map((p) => p.crew)))], [items])
+  const crews = useMemo(() => {
+    const set = new Set<string>()
+    items.forEach((p) => {
+      if (p.crew) set.add(p.crew)
+      if (p.crew2) set.add(p.crew2)
+    })
+    return ["all", ...Array.from(set)]
+  }, [items])
   const years = useMemo(
     () => ["all", ...Array.from(new Set(items.map((p) => String(p.year)))).sort((a, b) => +b - +a)],
     [items],
@@ -42,7 +49,7 @@ export function Gallery({
     const out = items.filter(
       (p) =>
         (artist === "all" || p.artist === artist) &&
-        (crew === "all" || p.crew === crew) &&
+        (crew === "all" || p.crew === crew || p.crew2 === crew) &&
         (year === "all" || String(p.year) === year) &&
         (type === "all" || p.type === type),
     )
@@ -181,7 +188,12 @@ function Lightbox({ piece, onClose }: { piece: Piece; onClose: () => void }) {
             {piece.title.toUpperCase()}
           </h3>
           <div className="mt-1 truncate text-white/60" style={{ ...MONO, fontSize: 12 }}>
-            {piece.artist} · <span className="text-lime-400">{piece.crew}</span> · {piece.year}
+            {piece.artist} ·{" "}
+            <span className="text-lime-400">
+              {piece.crew}
+              {piece.crew2 ? ` · ${piece.crew2}` : ""}
+            </span>{" "}
+            · {piece.year}
             {piece.location ? ` · ${piece.location}` : ""}
           </div>
         </div>
@@ -239,7 +251,11 @@ function PieceCard({
         </h3>
         <div className="mt-2 flex items-center justify-between text-white/60" style={{ ...MONO, fontSize: 12 }}>
           <span>
-            {piece.artist} · <span className="text-lime-400">{piece.crew}</span>
+            {piece.artist} ·{" "}
+            <span className="text-lime-400">
+              {piece.crew}
+              {piece.crew2 ? ` · ${piece.crew2}` : ""}
+            </span>
           </span>
         </div>
         <div className="mt-1 text-white/40" style={{ ...MONO, fontSize: 11 }}>

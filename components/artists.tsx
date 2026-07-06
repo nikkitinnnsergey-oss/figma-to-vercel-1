@@ -26,7 +26,8 @@ export function Artists({
     items.forEach((p) => {
       const e = map.get(p.artist) ?? { count: 0, crews: new Set<string>(), years: [] }
       e.count++
-      e.crews.add(p.crew)
+      if (p.crew && p.crew !== "—") e.crews.add(p.crew)
+      if (p.crew2 && p.crew2 !== "—") e.crews.add(p.crew2)
       e.years.push(p.year)
       map.set(p.artist, e)
     })
@@ -131,12 +132,14 @@ export function Crews({
       map.set(name, { count: 0, artists: new Set<string>(), years: [] })
     })
     items.forEach((p) => {
-      if (!p.crew || p.crew === "—") return
-      const e = map.get(p.crew) ?? { count: 0, artists: new Set<string>(), years: [] }
-      e.count++
-      e.artists.add(p.artist)
-      e.years.push(p.year)
-      map.set(p.crew, e)
+      const pieceCrews = [p.crew, p.crew2].filter((c): c is string => !!c && c !== "—")
+      pieceCrews.forEach((name) => {
+        const e = map.get(name) ?? { count: 0, artists: new Set<string>(), years: [] }
+        e.count++
+        e.artists.add(p.artist)
+        e.years.push(p.year)
+        map.set(name, e)
+      })
     })
     return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0], "ru"))
   }, [items, crewNames])
