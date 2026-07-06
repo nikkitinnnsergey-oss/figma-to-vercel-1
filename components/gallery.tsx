@@ -229,12 +229,14 @@ function PieceCard({
           crossOrigin="anonymous"
           className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
         />
-        <div
-          className="absolute left-0 top-0 bg-lime-400 px-2 py-1 text-black"
-          style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em" }}
-        >
-          {piece.year}
-        </div>
+        {piece.year ? (
+          <div
+            className="absolute left-0 top-0 bg-lime-400 px-2 py-1 text-black"
+            style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em" }}
+          >
+            {piece.year}
+          </div>
+        ) : null}
         <div
           className="absolute right-0 top-0 bg-black/80 px-2 py-1 uppercase tracking-widest text-fuchsia-400"
           style={{ ...MONO, fontSize: 10 }}
