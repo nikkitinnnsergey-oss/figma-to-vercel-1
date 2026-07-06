@@ -25,8 +25,13 @@ export const auth = betterAuth({
     ...(process.env.VERCEL_PROJECT_PRODUCTION_URL ? [`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`] : []),
   ],
   session: {
-    expiresIn: 60 * 60 * 24 * 7, // 7 days
-    updateAge: 60 * 60 * 24, // 1 day
+    expiresIn: 60 * 60 * 24 * 30, // 30 days
+    updateAge: 60 * 60 * 24, // продлевается раз в сутки при активности (скользящее окно)
+    // Кэшируем сессию в cookie, чтобы не дёргать БД на каждом запросе
+    cookieCache: {
+      enabled: true,
+      maxAge: 60 * 60 * 24, // 1 day
+    },
   },
   ...(process.env.NODE_ENV === "development"
     ? {
