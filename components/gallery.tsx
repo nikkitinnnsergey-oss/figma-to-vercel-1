@@ -256,6 +256,7 @@ function PieceCard({
               {piece.crew}
               {piece.crew2 ? ` · ${piece.crew2}` : ""}
             </span>
+            {piece.year ? ` · ${piece.year}` : ""}
           </span>
         </div>
         <div className="mt-1 text-white/40" style={{ ...MONO, fontSize: 11 }}>
