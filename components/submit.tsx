@@ -4,7 +4,7 @@ import type React from "react"
 
 import { useState, useEffect, useCallback } from "react"
 import { SectionTitle } from "./gallery"
-import { Upload, Link as LinkIcon, ImagePlus, Video as VideoIcon, Trash2, CheckCircle2, X } from "lucide-react"
+import { Upload, Link as LinkIcon, ImagePlus, Video as VideoIcon, Trash2, CheckCircle2, X, Pencil } from "lucide-react"
 import {
   createSubmission,
   getMySubmissions,
@@ -12,8 +12,7 @@ import {
   type MySubmission,
 } from "@/app/actions/public"
 import { upload } from "@vercel/blob/client"
-import { ZoomableImage } from "@/components/zoomable-image"
-import { LOCATIONS, joinPairs } from "@/lib/pieces-data"
+import { LOCATIONS, joinPairs, artistCrewPairs } from "@/lib/pieces-data"
 import { AdminAddPieceButton, ArtistCrewFields } from "@/components/admin-inline"
 import exifr from "exifr"
 
@@ -24,13 +23,25 @@ const MAX_SIZE = 20 * 1024 * 1024
 
 type Ref = { id: number; token: string }
 
+// Per-photo metadata — каждое фото описывается отдельно.
+type PhotoMeta = {
+  artist: string
+  crew: string
+  year: string
+  type: string
+  location: string
+  note: string
+}
+
+const EMPTY_META: PhotoMeta = { artist: "", crew: "", year: "", type: "train", location: "", note: "" }
+
 // A file the visitor picked, already prepared for upload (HEIC converted to JPEG).
-type Prepared = {
+type Prepared = PhotoMeta & {
   key: string
   originalName: string // name shown to the user
   uploadFile: File // the file actually uploaded (JPEG if converted)
   previewUrl: string // object URL for the thumbnail
-  meta: string // EXIF extracted from the original file
+  exif: string // EXIF extracted from the original file
 }
 
 function isHeic(file: File) {
@@ -81,7 +92,7 @@ export function Submit({
   const [preparing, setPreparing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState(0)
-  const [preview, setPreview] = useState<{ url: string; name: string } | null>(null)
+  const [editingKey, setEditingKey] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
@@ -123,7 +134,7 @@ export function Submit({
 
   async function prepareFile(file: File): Promise<Prepared> {
     // Read EXIF from the ORIGINAL file first (conversion strips metadata).
-    const meta = await extractMeta(file)
+    const exif = await extractMeta(file)
     let uploadFile = file
     if (isHeic(file)) {
       // Browsers can't render HEIC, so convert to JPEG for preview + display.
@@ -133,11 +144,12 @@ export function Submit({
       uploadFile = new File([converted], newName, { type: "image/jpeg" })
     }
     return {
+      ...EMPTY_META,
       key: `${file.name}-${file.size}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       originalName: file.name,
       uploadFile,
       previewUrl: URL.createObjectURL(uploadFile),
-      meta,
+      exif,
     }
   }
 
@@ -184,6 +196,11 @@ export function Submit({
       if (target) URL.revokeObjectURL(target.previewUrl)
       return p.filter((f) => f.key !== key)
     })
+    setEditingKey((cur) => (cur === key ? null : cur))
+  }
+
+  function patchPhoto(key: string, patch: Partial<PhotoMeta>) {
+    setFiles((p) => p.map((f) => (f.key === key ? { ...f, ...patch } : f)))
   }
 
   function onDrop(e: React.DragEvent) {
@@ -239,26 +256,21 @@ export function Submit({
     setMsg(null)
     setError(null)
     try {
-      const baseTitle = (formData.get("title") as string) || ""
-      const pair = joinPairs(
-        formData.getAll("artist").map((v) => String(v)),
-        formData.getAll("crew").map((v) => String(v)),
-      )
-      const common = {
-        artist: pair.artist || undefined,
-        crew: pair.crew || undefined,
-        year: (formData.get("year") as string) || undefined,
-        type: (formData.get("type") as string) || undefined,
-        location: (formData.get("location") as string) || undefined,
-        note: (formData.get("note") as string) || undefined,
-        contact: (formData.get("contact") as string) || undefined,
-      }
+      // Контакт общий для всех фото — это контакт загрузившего.
+      const contact = (formData.get("contact") as string) || undefined
 
       const newRefs: Ref[] = []
 
       if (mode === "photo") {
         if (files.length === 0) throw new Error("Загрузите изображение")
-        // Upload each prepared file and create one submission per photo.
+        // У каждого фото должен быть указан хотя бы художник.
+        const missing = files.find((f) => !f.artist.trim())
+        if (missing) {
+          setEditingKey(missing.key)
+          throw new Error("У каждого фото укажите художника — нажмите на превью, чтобы заполнить данные")
+        }
+        // Upload each prepared file and create one submission per photo,
+        // используя его собственные метаданные.
         for (let i = 0; i < files.length; i++) {
           const f = files[i]
           const blob = await upload(`submissions/${f.uploadFile.name}`, f.uploadFile, {
@@ -271,18 +283,32 @@ export function Submit({
           })
           const res = await createSubmission({
             kind: "photo",
-            title: files.length > 1 ? `${baseTitle} (${i + 1})` : baseTitle,
-            ...common,
+            artist: f.artist.trim() || undefined,
+            crew: f.crew.trim() || undefined,
+            year: f.year || undefined,
+            type: f.type || undefined,
+            location: f.location.trim() || undefined,
+            note: f.note.trim() || undefined,
+            contact,
             blobPathname: blob.pathname,
-            meta: f.meta,
+            meta: f.exif,
           })
           if (res?.id && res?.token) newRefs.push({ id: res.id, token: res.token })
         }
       } else {
+        const pair = joinPairs(
+          formData.getAll("artist").map((v) => String(v)),
+          formData.getAll("crew").map((v) => String(v)),
+        )
         const res = await createSubmission({
           kind: "video",
-          title: baseTitle,
-          ...common,
+          artist: pair.artist || undefined,
+          crew: pair.crew || undefined,
+          year: (formData.get("year") as string) || undefined,
+          type: (formData.get("type") as string) || undefined,
+          location: (formData.get("location") as string) || undefined,
+          note: (formData.get("note") as string) || undefined,
+          contact,
           videoUrl: (formData.get("videoUrl") as string) || undefined,
         })
         if (res?.id && res?.token) newRefs.push({ id: res.id, token: res.token })
@@ -405,32 +431,56 @@ export function Submit({
                 </label>
 
                 {files.length > 0 && (
-                  <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5">
-                    {files.map((f) => (
-                      <div key={f.key} className="group relative aspect-square overflow-hidden border border-white/10 bg-black">
-                        <button
-                          type="button"
-                          onClick={() => setPreview({ url: f.previewUrl, name: f.originalName })}
-                          className="block h-full w-full cursor-zoom-in"
-                          aria-label={`Открыть превью ${f.originalName}`}
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={f.previewUrl || "/placeholder.svg"} alt={f.originalName} className="h-full w-full object-cover" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => removeFile(f.key)}
-                          className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center bg-black/80 text-red-400 opacity-0 transition hover:text-red-300 group-hover:opacity-100"
-                          aria-label={`Удалить ${f.originalName}`}
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
-                        <div className="absolute inset-x-0 bottom-0 truncate bg-black/70 px-1 py-0.5 text-white/70" style={{ ...MONO, fontSize: 9 }}>
-                          {f.originalName}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                  <>
+                    <p className="text-white/40" style={{ ...MONO, fontSize: 11 }}>
+                      Нажмите на фото, чтобы заполнить его данные (художник, команда, год, тип, локация).
+                    </p>
+                    <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5">
+                      {files.map((f) => {
+                        const filled = Boolean(f.artist.trim())
+                        return (
+                          <div
+                            key={f.key}
+                            className={`group relative aspect-square overflow-hidden border bg-black ${
+                              filled ? "border-lime-400/50" : "border-white/10"
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setEditingKey(f.key)}
+                              className="block h-full w-full cursor-pointer"
+                              aria-label={`Редактировать данные ${f.originalName}`}
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={f.previewUrl || "/placeholder.svg"} alt={f.originalName} className="h-full w-full object-cover transition group-hover:opacity-70" />
+                              <span className="absolute inset-0 flex items-center justify-center opacity-0 transition group-hover:opacity-100">
+                                <Pencil className="h-5 w-5 text-lime-400" />
+                              </span>
+                            </button>
+                            <span
+                              className={`absolute left-1 top-1 px-1.5 py-0.5 ${
+                                filled ? "bg-lime-400 text-black" : "bg-black/80 text-amber-400"
+                              }`}
+                              style={{ ...MONO, fontSize: 9, letterSpacing: "0.05em" }}
+                            >
+                              {filled ? "готово" : "заполнить"}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => removeFile(f.key)}
+                              className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center bg-black/80 text-red-400 opacity-0 transition hover:text-red-300 group-hover:opacity-100"
+                              aria-label={`Удалить ${f.originalName}`}
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                            <div className="absolute inset-x-0 bottom-0 truncate bg-black/70 px-1 py-0.5 text-white/70" style={{ ...MONO, fontSize: 9 }}>
+                              {f.artist.trim() || f.originalName}
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </>
                 )}
               </div>
             ) : (
@@ -453,59 +503,65 @@ export function Submit({
           </div>
 
           <div className="space-y-3">
-            <Field label="Название работы">
-              <Input name="title" placeholder="Burner Реутово" required />
-            </Field>
-            <div className="flex flex-col gap-1">
-              <span className="flex items-center gap-1 tracking-widest text-white/40" style={{ ...MONO, fontSize: 10 }}>
-                ХУДОЖНИКИ / ТЕГИ И КОМАНДЫ
-              </span>
-              <ArtistCrewFields
-                inputClassName="w-full border border-white/20 bg-black px-3 py-2 text-white focus:border-lime-400 focus:outline-none"
-                inputStyle={{ ...MONO, fontSize: 13 }}
-                artistListId="submit-artist-options"
-                crewListId="submit-crew-options"
-                artistOptions={artistNames}
-                crewOptions={crewNames}
-                renderLists
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Год">
-                <Input name="year" placeholder="2025" type="number" />
-              </Field>
-              <Field label="Тип">
-                <select
-                  name="type"
-                  className="w-full border border-white/20 bg-black px-3 py-2 text-white focus:border-lime-400 focus:outline-none"
-                  style={{ ...MONO, fontSize: 13 }}
-                >
-                  <option value="train">train</option>
-                  <option value="wall">wall</option>
-                  <option value="wholecar">wholecar</option>
-                  <option value="throwup">throw-up</option>
-                  <option value="tag">tag</option>
-                </select>
-              </Field>
-            </div>
-            <Field label="Локация">
-              <Input name="location" placeholder="ст. Реутово" list="submit-location-options" />
-              <datalist id="submit-location-options">
-                {LOCATIONS.map((loc) => (
-                  <option key={loc} value={loc} />
-                ))}
-              </datalist>
-            </Field>
+            {mode === "video" && (
+              <>
+                <div className="flex flex-col gap-1">
+                  <span className="flex items-center gap-1 tracking-widest text-white/40" style={{ ...MONO, fontSize: 10 }}>
+                    ХУДОЖНИКИ / ТЕГИ И КОМАНДЫ
+                  </span>
+                  <ArtistCrewFields
+                    inputClassName="w-full border border-white/20 bg-black px-3 py-2 text-white focus:border-lime-400 focus:outline-none"
+                    inputStyle={{ ...MONO, fontSize: 13 }}
+                    artistListId="submit-artist-options"
+                    crewListId="submit-crew-options"
+                    artistOptions={artistNames}
+                    crewOptions={crewNames}
+                    renderLists
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Год">
+                    <Input name="year" placeholder="2025" type="number" />
+                  </Field>
+                  <Field label="Тип">
+                    <select
+                      name="type"
+                      className="w-full border border-white/20 bg-black px-3 py-2 text-white focus:border-lime-400 focus:outline-none"
+                      style={{ ...MONO, fontSize: 13 }}
+                    >
+                      <option value="train">train</option>
+                      <option value="wall">wall</option>
+                      <option value="wholecar">wholecar</option>
+                      <option value="throwup">throw-up</option>
+                      <option value="tag">tag</option>
+                    </select>
+                  </Field>
+                </div>
+                <Field label="Локация">
+                  <Input name="location" placeholder="ст. Реутово" list="submit-location-options" />
+                  <datalist id="submit-location-options">
+                    {LOCATIONS.map((loc) => (
+                      <option key={loc} value={loc} />
+                    ))}
+                  </datalist>
+                </Field>
+                <Field label="Комментарий">
+                  <textarea
+                    name="note"
+                    rows={2}
+                    className="w-full border border-white/20 bg-black px-3 py-2 text-white focus:border-lime-400 focus:outline-none"
+                    style={{ ...MONO, fontSize: 13 }}
+                  />
+                </Field>
+              </>
+            )}
+            {mode === "photo" && (
+              <p className="text-white/40" style={{ ...MONO, fontSize: 11 }}>
+                Данные каждой работы (художник, команда, год, тип, локация) заполняются по клику на её превью слева.
+              </p>
+            )}
             <Field label="Контакт (необязательно)">
               <Input name="contact" placeholder="telegram / email" />
-            </Field>
-            <Field label="Комментарий">
-              <textarea
-                name="note"
-                rows={2}
-                className="w-full border border-white/20 bg-black px-3 py-2 text-white focus:border-lime-400 focus:outline-none"
-                style={{ ...MONO, fontSize: 13 }}
-              />
             </Field>
             <button
               type="submit"
@@ -611,30 +667,164 @@ export function Submit({
         </div>
       )}
 
-      {preview && (
-        <div
-          className="fixed inset-0 z-50 flex flex-col bg-black/95"
-          role="dialog"
-          aria-modal="true"
-          aria-label={preview.name}
-          onClick={() => setPreview(null)}
-        >
-          <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
-            <span className="truncate text-white/70" style={{ ...MONO, fontSize: 12 }}>
-              {preview.name}
-            </span>
-            <button
-              onClick={() => setPreview(null)}
-              aria-label="Закрыть"
-              className="ml-4 flex h-10 w-10 shrink-0 items-center justify-center border border-white/20 text-white transition hover:border-lime-400 hover:text-lime-400"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-          <ZoomableImage src={preview.url || "/placeholder.svg"} alt={preview.name} />
-        </div>
-      )}
+      {editingKey &&
+        (() => {
+          const editing = files.find((f) => f.key === editingKey)
+          const index = files.findIndex((f) => f.key === editingKey)
+          if (!editing) return null
+          return (
+            <PhotoEditor
+              key={editing.key}
+              photo={editing}
+              index={index}
+              total={files.length}
+              artistNames={artistNames}
+              crewNames={crewNames}
+              onPatch={(patch) => patchPhoto(editing.key, patch)}
+              onClose={() => setEditingKey(null)}
+            />
+          )
+        })()}
     </section>
+  )
+}
+
+// Полноэкранный редактор данных ОДНОГО фото: превью + поля метаданных.
+function PhotoEditor({
+  photo,
+  index,
+  total,
+  artistNames,
+  crewNames,
+  onPatch,
+  onClose,
+}: {
+  photo: Prepared
+  index: number
+  total: number
+  artistNames: string[]
+  crewNames: string[]
+  onPatch: (patch: Partial<PhotoMeta>) => void
+  onClose: () => void
+}) {
+  const inputCls =
+    "w-full border border-white/20 bg-black px-3 py-2 text-white placeholder:text-white/30 focus:border-lime-400 focus:outline-none"
+  const pairs = artistCrewPairs(photo.artist, photo.crew)
+  return (
+    <div
+      className="fixed inset-0 z-50 flex flex-col bg-black/95"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Данные фото ${index + 1}`}
+    >
+      <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
+        <span className="truncate text-lime-400" style={{ ...MONO, fontSize: 12, letterSpacing: "0.15em" }}>
+          ФОТО {index + 1} / {total} · {photo.originalName}
+        </span>
+        <button
+          onClick={onClose}
+          aria-label="Готово"
+          className="ml-4 flex items-center gap-2 border border-lime-400 bg-lime-400 px-4 py-2 text-black transition hover:bg-lime-300"
+          style={{ ...MONO, fontSize: 11, letterSpacing: "0.15em" }}
+        >
+          <CheckCircle2 className="h-4 w-4" /> ГОТОВО
+        </button>
+      </div>
+      <div className="flex flex-1 flex-col overflow-y-auto lg:flex-row">
+        <div className="flex min-h-[240px] flex-1 items-center justify-center bg-black p-4">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={photo.previewUrl || "/placeholder.svg"}
+            alt={photo.originalName}
+            className="max-h-[70vh] w-auto max-w-full object-contain"
+          />
+        </div>
+        <div className="w-full space-y-4 border-t border-white/10 p-6 lg:w-96 lg:border-l lg:border-t-0" style={MONO}>
+          <div className="flex flex-col gap-1">
+            <span className="tracking-widest text-white/40" style={{ fontSize: 10 }}>
+              ХУДОЖНИКИ / ТЕГИ И КОМАНДЫ
+            </span>
+            <ArtistCrewFields
+              artistDefaults={pairs.map((p) => p.artist)}
+              crewDefaults={pairs.map((p) => p.crew)}
+              inputClassName={inputCls}
+              inputStyle={{ fontSize: 13 }}
+              artistListId="submit-artist-options"
+              crewListId="submit-crew-options"
+              artistOptions={artistNames}
+              crewOptions={crewNames}
+              renderLists
+              onChange={(artists, crews) => {
+                const joined = joinPairs(artists, crews)
+                onPatch({ artist: joined.artist, crew: joined.crew })
+              }}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1">
+              <span className="tracking-widest text-white/40" style={{ fontSize: 10 }}>
+                ГОД
+              </span>
+              <input
+                value={photo.year}
+                onChange={(e) => onPatch({ year: e.target.value })}
+                type="number"
+                placeholder="2025"
+                className={inputCls}
+                style={{ fontSize: 13 }}
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="tracking-widest text-white/40" style={{ fontSize: 10 }}>
+                ТИП
+              </span>
+              <select
+                value={photo.type}
+                onChange={(e) => onPatch({ type: e.target.value })}
+                className={inputCls}
+                style={{ fontSize: 13 }}
+              >
+                <option value="train">train</option>
+                <option value="wall">wall</option>
+                <option value="wholecar">wholecar</option>
+                <option value="throwup">throw-up</option>
+                <option value="tag">tag</option>
+              </select>
+            </label>
+          </div>
+          <label className="flex flex-col gap-1">
+            <span className="tracking-widest text-white/40" style={{ fontSize: 10 }}>
+              ЛОКАЦИЯ
+            </span>
+            <input
+              value={photo.location}
+              onChange={(e) => onPatch({ location: e.target.value })}
+              list="editor-location-options"
+              placeholder="ст. Реутово"
+              className={inputCls}
+              style={{ fontSize: 13 }}
+            />
+            <datalist id="editor-location-options">
+              {LOCATIONS.map((loc) => (
+                <option key={loc} value={loc} />
+              ))}
+            </datalist>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="tracking-widest text-white/40" style={{ fontSize: 10 }}>
+              КОММЕНТАРИЙ
+            </span>
+            <textarea
+              value={photo.note}
+              onChange={(e) => onPatch({ note: e.target.value })}
+              rows={2}
+              className={inputCls}
+              style={{ fontSize: 13 }}
+            />
+          </label>
+        </div>
+      </div>
+    </div>
   )
 }
 

@@ -82,7 +82,7 @@ export async function getVideoItems(): Promise<Video[]> {
 // This keeps the Server Action payload tiny and avoids the 1MB body limit.
 export type SubmissionInput = {
   kind: "photo" | "video"
-  title: string
+  title?: string
   artist?: string
   crew?: string
   crew2?: string
@@ -97,8 +97,9 @@ export type SubmissionInput = {
 }
 
 export async function createSubmission(input: SubmissionInput) {
-  const title = input.title?.trim()
-  if (!title) throw new Error("Название обязательно")
+  // Заголовок больше не вводится вручную — выводим его из имени художника,
+  // чтобы у карточки в архиве всегда был непустой заголовок (колонка notNull).
+  const title = input.title?.trim() || input.artist?.trim() || "Без названия"
 
   const year = input.year ? Number.parseInt(input.year, 10) : null
   const imageUrl = input.blobPathname
