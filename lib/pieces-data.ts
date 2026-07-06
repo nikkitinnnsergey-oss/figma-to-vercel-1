@@ -10,6 +10,33 @@ export type Piece = {
   image: string
 }
 
+// Максимальное число художников на одной работе.
+export const MAX_ARTISTS = 10
+
+// Несколько художников хранятся в одном поле `artist` строкой через запятую.
+// Эти хелперы превращают её в массив имён и обратно.
+export function splitArtists(value: string | null | undefined): string[] {
+  if (!value) return []
+  return value
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0 && s !== "—")
+}
+
+export function joinArtists(values: (string | null | undefined)[]): string {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const v of values) {
+    const name = (v ?? "").trim()
+    if (!name) continue
+    const key = name.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(name)
+  }
+  return out.join(", ")
+}
+
 export const PIECES: Piece[] = [
   { id: "p1", title: "Reutovo Burner", artist: "УСБИ", crew: "INTRO", year: 2003, location: "ст. Реутово", type: "panel", image: "https://images.unsplash.com/photo-1551913902-c92207136625?w=900" },
   { id: "p2", title: "Wholecar #1", artist: "ROKEY", crew: "INTRO", year: 2007, location: "депо Железнодорожная", type: "wholecar", image: "https://images.unsplash.com/photo-1561059488-916d69792237?w=900" },

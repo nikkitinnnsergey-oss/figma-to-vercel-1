@@ -19,9 +19,9 @@ import {
   restoreArchived,
   deleteArchivedPermanently,
 } from "@/app/actions/admin"
-import { TYPES, LOCATIONS } from "@/lib/pieces-data"
+import { TYPES, LOCATIONS, splitArtists, joinArtists } from "@/lib/pieces-data"
 import { markFeedbackRead, deleteFeedback } from "@/app/actions/feedback"
-import { AdminAddPieceButton } from "@/components/admin-inline"
+import { AdminAddPieceButton, ArtistFields } from "@/components/admin-inline"
 
 const MONO = { fontFamily: "'Courier New', monospace" }
 const IMPACT = { fontFamily: "'Impact', 'Arial Black', sans-serif" }
@@ -733,7 +733,7 @@ function EditModal({
   const imageUrl = data.imageUrl
   const title = data.title
 
-  const [artist, setArtist] = useState(data.artist ?? "")
+  const [artistList, setArtistList] = useState<string[]>(splitArtists(data.artist))
   const [crew, setCrew] = useState(data.crew ?? "")
   const [crew2, setCrew2] = useState(data.crew2 ?? "")
   const [year, setYear] = useState(data.year != null ? String(data.year) : "")
@@ -756,7 +756,7 @@ function EditModal({
 
   function buildFd() {
     const fd = new FormData()
-    fd.set("artist", artist.trim())
+    fd.set("artist", joinArtists(artistList))
     fd.set("crew", crew.trim())
     fd.set("crew2", crew2.trim())
     fd.set("year", year.trim())
@@ -877,18 +877,20 @@ function EditModal({
           </div>
 
           <div className="space-y-3">
-            <label className="block">
+            <div className="block">
               <span className="tracking-widest text-white/40" style={{ fontSize: 10 }}>
-                ХУДОЖНИК
+                ХУДОЖНИКИ
               </span>
-              <input
-                value={artist}
-                onChange={(e) => setArtist(e.target.value)}
-                list="admin-edit-artists"
-                className={fieldCls}
-                style={{ fontSize: 13 }}
-              />
-            </label>
+              <div className="mt-1">
+                <ArtistFields
+                  defaultValues={artistList}
+                  inputClassName={fieldCls}
+                  inputStyle={{ fontSize: 13 }}
+                  listId="admin-edit-artists"
+                  onChange={setArtistList}
+                />
+              </div>
+            </div>
             <label className="block">
               <span className="tracking-widest text-white/40" style={{ fontSize: 10 }}>
                 КОМАНДА

@@ -4,7 +4,7 @@ import type React from "react"
 import { useState, useTransition, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { Plus, Pencil, Trash2, X, Upload } from "lucide-react"
-import { MONO, IMPACT, TYPES, LOCATIONS, type Piece } from "@/lib/pieces-data"
+import { MONO, IMPACT, TYPES, LOCATIONS, MAX_ARTISTS, splitArtists, joinArtists, type Piece } from "@/lib/pieces-data"
 import {
   updatePiece,
   deletePiece,
@@ -98,6 +98,120 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   )
 }
 
+// ---------- Reusable multi-artist input (up to MAX_ARTISTS) ----------
+// Renders inputs named "artist" so a native <form> collects them via
+// formData.getAll("artist"). The first two rows are always visible; further
+// rows are added on demand (spoiler) and can be collapsed. Optional onChange /
+// onBlur report the current values for parents that build FormData manually.
+// Collapsed extra rows stay mounted (just hidden) so they still submit.
+export function ArtistFields({
+  defaultValues = [],
+  options = [],
+  inputClassName,
+  inputStyle,
+  listId = "admin-artist-options",
+  renderList = false,
+  onChange,
+  onBlur,
+  disabled,
+}: {
+  defaultValues?: string[]
+  options?: string[]
+  inputClassName: string
+  inputStyle?: React.CSSProperties
+  listId?: string
+  renderList?: boolean
+  onChange?: (values: string[]) => void
+  onBlur?: () => void
+  disabled?: boolean
+}) {
+  const [rows, setRows] = useState<string[]>(() => {
+    const init = [...defaultValues]
+    while (init.length < 2) init.push("")
+    return init
+  })
+  const [expanded, setExpanded] = useState(rows.length > 2)
+
+  function apply(next: string[]) {
+    setRows(next)
+    onChange?.(next.map((s) => s.trim()).filter(Boolean))
+  }
+  function setAt(i: number, v: string) {
+    const next = rows.slice()
+    next[i] = v
+    apply(next)
+  }
+  function addRow() {
+    if (rows.length >= MAX_ARTISTS) return
+    apply([...rows, ""])
+    setExpanded(true)
+  }
+  function removeRow(i: number) {
+    const next = rows.filter((_, idx) => idx !== i)
+    while (next.length < 2) next.push("")
+    apply(next)
+    onBlur?.()
+  }
+
+  const extraFilled = rows.slice(2).filter((s) => s.trim()).length
+
+  const renderRow = (i: number) => (
+    <div key={i} className="flex items-center gap-2">
+      <input
+        name="artist"
+        value={rows[i] ?? ""}
+        onChange={(e) => setAt(i, e.target.value)}
+        onBlur={onBlur}
+        list={listId}
+        placeholder={i === 0 ? "ХУДОЖНИК *" : `ХУДОЖНИК ${i + 1}`}
+        disabled={disabled}
+        className={`${inputClassName} flex-1`}
+        style={inputStyle}
+      />
+      {i >= 2 && (
+        <button
+          type="button"
+          aria-label={`Убрать художника ${i + 1}`}
+          onClick={() => removeRow(i)}
+          disabled={disabled}
+          className="flex h-7 w-7 shrink-0 items-center justify-center border border-white/20 text-white/60 transition hover:border-red-500 hover:text-red-400 disabled:opacity-40"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      )}
+    </div>
+  )
+
+  const linkCls = "text-lime-400/70 transition hover:text-lime-400 disabled:opacity-40"
+
+  return (
+    <div className="flex flex-col gap-2">
+      {renderRow(0)}
+      {renderRow(1)}
+      <div className={expanded ? "flex flex-col gap-2" : "hidden"}>{rows.slice(2).map((_, idx) => renderRow(idx + 2))}</div>
+      <div className="flex items-center gap-4" style={{ ...MONO, fontSize: 11 }}>
+        {rows.length > 2 && (
+          <button type="button" onClick={() => setExpanded((v) => !v)} className={linkCls}>
+            {expanded ? "скрыть" : `показать ещё${extraFilled ? ` (${extraFilled})` : ""}`}
+          </button>
+        )}
+        {rows.length < MAX_ARTISTS && (
+          <button type="button" onClick={addRow} disabled={disabled} className={linkCls}>
+            + добавить художника
+          </button>
+        )}
+      </div>
+      {renderList && (
+        <datalist id={listId}>
+          {options.map((a) => (
+            <option key={a} value={a} />
+          ))}
+        </datalist>
+      )}
+    </div>
+  )
+}
+
 // ---------- Piece form fields (shared by add & edit) ----------
 function PieceFields({
   defaults,
@@ -110,21 +224,18 @@ function PieceFields({
 }) {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" style={MONO}>
-      <Field label="Художник *">
-        <input
-          name="artist"
-          required
-          list="admin-artist-options"
-          defaultValue={defaults?.artist ?? ""}
-          className={inputCls}
-          style={{ fontSize: 13 }}
-        />
-        <datalist id="admin-artist-options">
-          {artistOptions.map((a) => (
-            <option key={a} value={a} />
-          ))}
-        </datalist>
-      </Field>
+      <div className="sm:col-span-2">
+        <Field label="Художники *">
+          <ArtistFields
+            defaultValues={splitArtists(defaults?.artist)}
+            options={artistOptions}
+            inputClassName={inputCls}
+            inputStyle={{ fontSize: 13 }}
+            listId="admin-artist-options"
+            renderList
+          />
+        </Field>
+      </div>
       <Field label="Команда">
         <input
           name="crew"
@@ -261,17 +372,18 @@ function UploadCard({
         )}
       </div>
 
-      <div className="grid flex-1 grid-cols-2 gap-2" style={MONO}>
-        <input
-          value={item.artist}
-          onChange={(e) => onChange(item.key, { artist: e.target.value })}
-          onBlur={() => onCommit(item.key)}
-          list="admin-artist-options"
-          placeholder="ХУДОЖНИК *"
+      <div className="flex flex-1 flex-col gap-2" style={MONO}>
+        <ArtistFields
+          key={`artists-${item.key}`}
+          defaultValues={splitArtists(item.artist)}
+          inputClassName={smallInput}
+          inputStyle={{ fontSize: 12 }}
+          listId="admin-artist-options"
           disabled={busy}
-          className={smallInput}
-          style={{ fontSize: 12 }}
+          onChange={(vals) => onChange(item.key, { artist: joinArtists(vals) })}
+          onBlur={() => onCommit(item.key)}
         />
+        <div className="grid grid-cols-2 gap-2">
         <input
           value={item.crew}
           onChange={(e) => onChange(item.key, { crew: e.target.value })}
@@ -328,6 +440,7 @@ function UploadCard({
           className={`${smallInput} col-span-2`}
           style={{ fontSize: 12 }}
         />
+        </div>
       </div>
 
       <button

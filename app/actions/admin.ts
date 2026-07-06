@@ -12,6 +12,13 @@ import {
   purgeArchivedRow,
   ARCHIVE_RETENTION_DAYS,
 } from "@/lib/archive"
+import { joinArtists } from "@/lib/pieces-data"
+
+// Collect all "artist" inputs from a form into one comma-separated string.
+// Supports both multiple <input name="artist"> and a single joined value.
+function artistFromForm(formData: FormData): string {
+  return joinArtists(formData.getAll("artist").map((v) => String(v)))
+}
 
 // Revalidate every page that shows pieces / crews / artists.
 function revalidateContent() {
@@ -102,7 +109,7 @@ export async function updateSubmission(id: number, formData: FormData) {
   await db
     .update(submissions)
     .set({
-      artist: (formData.get("artist") as string)?.trim() || null,
+      artist: artistFromForm(formData) || null,
       crew: (formData.get("crew") as string)?.trim() || null,
       crew2: (formData.get("crew2") as string)?.trim() || null,
       year: yearRaw ? Number.parseInt(yearRaw, 10) : null,
@@ -116,7 +123,7 @@ export async function updateSubmission(id: number, formData: FormData) {
 // ---- Admin adds content directly ----
 export async function addPiece(formData: FormData) {
   await requireAdmin()
-  const artist = (formData.get("artist") as string)?.trim()
+  const artist = artistFromForm(formData)
   if (!artist) throw new Error("Художник обязателен")
 
   // Title is no longer entered by hand — derive it from the artist name so the
@@ -167,7 +174,7 @@ export async function deletePiece(id: number) {
 // Edit an existing piece's metadata (image and title stay unchanged).
 export async function updatePiece(id: number, formData: FormData) {
   await requireAdmin()
-  const artist = (formData.get("artist") as string)?.trim()
+  const artist = artistFromForm(formData)
   if (!artist) throw new Error("Художник обязателен")
 
   const yearRaw = (formData.get("year") as string)?.trim()
@@ -201,7 +208,7 @@ export async function createDraft(formData: FormData) {
   const [row] = await db
     .insert(pieceDrafts)
     .values({
-      artist: (formData.get("artist") as string)?.trim() || null,
+      artist: artistFromForm(formData) || null,
       crew: (formData.get("crew") as string)?.trim() || null,
       crew2: (formData.get("crew2") as string)?.trim() || null,
       year: yearRaw ? Number.parseInt(yearRaw, 10) : null,
@@ -244,7 +251,7 @@ export async function updateDraft(id: number, formData: FormData) {
   await db
     .update(pieceDrafts)
     .set({
-      artist: (formData.get("artist") as string)?.trim() || null,
+      artist: artistFromForm(formData) || null,
       crew: (formData.get("crew") as string)?.trim() || null,
       crew2: (formData.get("crew2") as string)?.trim() || null,
       year: yearRaw ? Number.parseInt(yearRaw, 10) : null,

@@ -6,7 +6,7 @@ import { desc, eq, and, or, inArray, sql } from "drizzle-orm"
 import { del } from "@vercel/blob"
 import { randomUUID } from "crypto"
 import { ensureUploadSession, getUploadSession } from "@/lib/upload-session"
-import { PIECES, VIDEOS, type Piece, type Video } from "@/lib/pieces-data"
+import { PIECES, VIDEOS, splitArtists, type Piece, type Video } from "@/lib/pieces-data"
 
 // ---- Public reads (published content) ----
 export async function getPieces() {
@@ -56,7 +56,8 @@ export async function getArtistNames(): Promise<string[]> {
   ])
   const set = new Set<string>()
   curated.forEach((a) => a.name && set.add(a.name))
-  fromPieces.forEach((p) => p.name && p.name !== "—" && set.add(p.name))
+  // A piece may list several artists in one comma-separated field — count each.
+  fromPieces.forEach((p) => splitArtists(p.name).forEach((name) => set.add(name)))
   return Array.from(set).sort((a, b) => a.localeCompare(b, "ru"))
 }
 
