@@ -46,11 +46,11 @@ export const VIDEOS: Video[] = [
 export const TYPES = [
   { id: "all", label: "ВСЁ" },
   { id: "piece", label: "PIECE" },
+  { id: "panel", label: "PANEL" },
   { id: "wholecar", label: "WHOLECAR" },
   { id: "throw-up", label: "THROW-UP" },
-  { id: "tag", label: "TAG" },
   { id: "freight", label: "FREIGHT" },
-  { id: "panel", label: "PANEL" },
+  { id: "tag", label: "TAG" },
 ]
 
 export const CREWS_LIST = [
