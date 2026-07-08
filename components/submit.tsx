@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { SectionTitle } from "./gallery"
 import { Upload, Link as LinkIcon, ImagePlus, Video as VideoIcon, Trash2, CheckCircle2, X, Pencil } from "lucide-react"
 import {
@@ -91,6 +91,10 @@ export function Submit({
   const [files, setFiles] = useState<Prepared[]>([])
   const [preparing, setPreparing] = useState(false)
   const [busy, setBusy] = useState(false)
+  // Synchronous lock against double-submit. `busy` state alone is not enough
+  // because a second submit can fire before React re-renders and disables the
+  // button — that raced through and uploaded/created every photo twice.
+  const submittingRef = useRef(false)
   const [progress, setProgress] = useState(0)
   const [editingKey, setEditingKey] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
@@ -251,6 +255,10 @@ export function Submit({
   }
 
   async function action(formData: FormData) {
+    // Ignore a second submit while one is already in flight (double click /
+    // double tap). Checked synchronously so no upload loop can start twice.
+    if (submittingRef.current) return
+    submittingRef.current = true
     setBusy(true)
     setProgress(0)
     setMsg(null)
@@ -332,6 +340,7 @@ export function Submit({
     } finally {
       setBusy(false)
       setProgress(0)
+      submittingRef.current = false
     }
   }
 
@@ -557,7 +566,7 @@ export function Submit({
             )}
             {mode === "photo" && (
               <p className="text-white/40" style={{ ...MONO, fontSize: 11 }}>
-                Данные каждой работы (художник, команда, год, тип, локация) заполняются по клику на её превью слева.
+                Данные каждой работы (художник, команда, год, тип, локация) запол��яются по клику на её превью слева.
               </p>
             )}
             <Field label="Контакт (необязательно)">

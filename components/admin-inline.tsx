@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useState, useTransition, useEffect } from "react"
+import { useState, useTransition, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Plus, Pencil, Trash2, X, Upload } from "lucide-react"
 import { MONO, IMPACT, TYPES, LOCATIONS, MAX_ARTISTS, artistCrewPairs, joinPairs, type Piece } from "@/lib/pieces-data"
@@ -495,6 +495,8 @@ export function AdminAddPieceButton({
   const [items, setItems] = useState<UploadItem[]>([])
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState(false)
+  // Synchronous guard against double-submit publishing every draft twice.
+  const publishingRef = useRef(false)
   const [error, setError] = useState<string | null>(null)
 
   // Build a FormData payload from an item's metadata.
@@ -643,6 +645,8 @@ export function AdminAddPieceButton({
       setError("Некоторые фото не сохранились — уберите их и попробуйте снова")
       return
     }
+    if (publishingRef.current) return
+    publishingRef.current = true
     setBusy(true)
     setError(null)
     try {
@@ -659,6 +663,7 @@ export function AdminAddPieceButton({
       setError(err instanceof Error ? err.message : "Ошибка публикации")
     } finally {
       setBusy(false)
+      publishingRef.current = false
     }
   }
 

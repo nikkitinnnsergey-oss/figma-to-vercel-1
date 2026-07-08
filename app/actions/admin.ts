@@ -3,7 +3,7 @@
 import { db } from "@/lib/db"
 import { pieces, videos, submissions, crews, artists, pieceDrafts, archivedItems } from "@/lib/db/schema"
 import { requireAdmin } from "@/lib/require-admin"
-import { desc, eq } from "drizzle-orm"
+import { desc, eq, and } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import {
   archiveItem,
@@ -42,7 +42,21 @@ export async function listSubmissions(status?: "pending" | "approved" | "rejecte
 
 // Publish a single submission into the public content tables and mark it
 // approved. Shared by single- and bulk-approve so behavior stays identical.
-async function publishSubmission(sub: typeof submissions.$inferSelect, reviewerEmail: string) {
+//
+// It first *atomically claims* the submission by flipping pending → approved
+// and only publishes when that transition actually happened. This makes the
+// whole flow idempotent: a double-click (or bulk + single approve racing on the
+// same row) can never insert the same photo twice. Returns whether it published.
+async function publishSubmission(sub: typeof submissions.$inferSelect, reviewerEmail: string): Promise<boolean> {
+  const claimed = await db
+    .update(submissions)
+    .set({ status: "approved", reviewedAt: new Date(), reviewedBy: reviewerEmail })
+    .where(and(eq(submissions.id, sub.id), eq(submissions.status, "pending")))
+    .returning({ id: submissions.id })
+
+  // Another concurrent request already approved this row — do not re-publish.
+  if (claimed.length === 0) return false
+
   if (sub.kind === "video") {
     await db.insert(videos).values({
       title: sub.title,
@@ -66,11 +80,7 @@ async function publishSubmission(sub: typeof submissions.$inferSelect, reviewerE
       meta: sub.meta,
     })
   }
-
-  await db
-    .update(submissions)
-    .set({ status: "approved", reviewedAt: new Date(), reviewedBy: reviewerEmail })
-    .where(eq(submissions.id, sub.id))
+  return true
 }
 
 export async function approveSubmission(id: number) {
@@ -91,15 +101,16 @@ export async function approveAllSubmissions() {
   const admin = await requireAdmin()
   const pending = await db.select().from(submissions).where(eq(submissions.status, "pending"))
 
+  let approved = 0
   for (const sub of pending) {
-    await publishSubmission(sub, admin.email)
+    if (await publishSubmission(sub, admin.email)) approved++
   }
 
   revalidatePath("/admin")
   revalidatePath("/gallery")
   revalidatePath("/videos")
   revalidatePath("/")
-  return { approved: pending.length }
+  return { approved }
 }
 
 export async function rejectSubmission(id: number) {
@@ -338,6 +349,12 @@ export async function publishDraft(id: number) {
   const artist = row.artist?.trim()
   if (!artist) throw new Error("У черновика не указан художник")
 
+  // Atomically claim the draft first: only the request that actually deletes
+  // the row goes on to insert the piece. A concurrent double-publish of the
+  // same draft therefore cannot create a duplicate.
+  const claimed = await db.delete(pieceDrafts).where(eq(pieceDrafts.id, id)).returning({ id: pieceDrafts.id })
+  if (claimed.length === 0) return
+
   await db.insert(pieces).values({
     title: artist,
     artist,
@@ -348,7 +365,6 @@ export async function publishDraft(id: number) {
     location: row.location?.trim() || null,
     imageUrl: draftImageUrl(row.blobPathname),
   })
-  await db.delete(pieceDrafts).where(eq(pieceDrafts.id, id))
   revalidateContent()
 }
 
