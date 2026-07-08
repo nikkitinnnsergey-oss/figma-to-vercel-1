@@ -61,7 +61,11 @@ export function Gallery({
     return ["all", ...Array.from(set)]
   }, [items])
   const years = useMemo(
-    () => ["all", ...Array.from(new Set(items.map((p) => String(p.year)))).sort((a, b) => +b - +a)],
+    () => [
+      "all",
+      // Отбрасываем работы без года (year === 0), чтобы "0" не попадал в фильтр.
+      ...Array.from(new Set(items.filter((p) => p.year > 0).map((p) => String(p.year)))).sort((a, b) => +b - +a),
+    ],
     [items],
   )
 
