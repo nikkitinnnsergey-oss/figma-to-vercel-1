@@ -2,26 +2,18 @@
 
 import type React from "react"
 
-import { useState, useEffect, useCallback, useRef } from "react"
+import { useState, useEffect, useRef } from "react"
 import { SectionTitle } from "./gallery"
-import { Upload, Link as LinkIcon, ImagePlus, Video as VideoIcon, Trash2, CheckCircle2, X, Pencil } from "lucide-react"
-import {
-  createSubmission,
-  getMySubmissions,
-  withdrawSubmission,
-  type MySubmission,
-} from "@/app/actions/public"
+import { Upload, Link as LinkIcon, ImagePlus, Video as VideoIcon, CheckCircle2, X, Pencil } from "lucide-react"
+import { createSubmission } from "@/app/actions/public"
 import { upload } from "@vercel/blob/client"
 import { LOCATIONS, joinPairs, artistCrewPairs } from "@/lib/pieces-data"
 import { AdminAddPieceButton, ArtistCrewFields } from "@/components/admin-inline"
 import exifr from "exifr"
 
 const MONO = { fontFamily: "'Courier New', monospace" }
-const STORAGE_KEY = "gorky-my-submissions"
 const MAX_FILES = 10
 const MAX_SIZE = 20 * 1024 * 1024
-
-type Ref = { id: number; token: string }
 
 // Per-photo metadata — каждое фото описывается отдельно.
 type PhotoMeta = {
@@ -46,19 +38,6 @@ type Prepared = PhotoMeta & {
 
 function isHeic(file: File) {
   return /image\/hei[cf]/i.test(file.type) || /\.(heic|heif)$/i.test(file.name)
-}
-
-function readRefs(): Ref[] {
-  if (typeof window === "undefined") return []
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]")
-  } catch {
-    return []
-  }
-}
-
-function writeRefs(refs: Ref[]) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(refs))
 }
 
 // A small circular loading icon. Fills up like a ring when a numeric value is
@@ -100,27 +79,6 @@ export function Submit({
   const [msg, setMsg] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
-  const [mine, setMine] = useState<MySubmission[]>([])
-
-  const refreshMine = useCallback(async () => {
-    const refs = readRefs()
-    try {
-      // The server also matches by the session cookie, so uploads persist for
-      // the session even when localStorage is unavailable (e.g. in an iframe).
-      const rows = await getMySubmissions(refs)
-      setMine(rows)
-      // Keep localStorage in sync as a best-effort mirror of what still exists.
-      const alive = new Set(rows.map((r) => r.id))
-      const pruned = refs.filter((r) => alive.has(r.id))
-      if (pruned.length !== refs.length) writeRefs(pruned)
-    } catch {
-      // ignore
-    }
-  }, [])
-
-  useEffect(() => {
-    refreshMine()
-  }, [refreshMine])
 
   useEffect(() => {
     if (!toast) return
@@ -212,21 +170,6 @@ export function Submit({
     addFiles(Array.from(e.dataTransfer.files))
   }
 
-  async function handleWithdraw(id: number) {
-    if (!confirm("Отозвать эту работу? Её удалят из очереди на модерацию.")) return
-    const refs = readRefs()
-    // Token from localStorage if present; otherwise the server verifies via session cookie.
-    const token = refs.find((r) => r.id === id)?.token
-    try {
-      await withdrawSubmission(id, token)
-      writeRefs(refs.filter((r) => r.id !== id))
-      setMine((prev) => prev.filter((r) => r.id !== id))
-      setToast("Работа отозвана")
-    } catch {
-      setToast("Не удалось отозвать работу")
-    }
-  }
-
   async function extractMeta(file: File): Promise<string> {
     let exif: Record<string, unknown> = {}
     try {
@@ -267,7 +210,7 @@ export function Submit({
       // Контакт общий для всех фото — это контакт загрузившего.
       const contact = (formData.get("contact") as string) || undefined
 
-      const newRefs: Ref[] = []
+      let count = 0
 
       if (mode === "photo") {
         if (files.length === 0) throw new Error("Загрузите изображение")
@@ -301,7 +244,7 @@ export function Submit({
             blobPathname: blob.pathname,
             meta: f.exif,
           })
-          if (res?.id && res?.token) newRefs.push({ id: res.id, token: res.token })
+          if (res?.id) count++
         }
       } else {
         const pair = joinPairs(
@@ -319,16 +262,9 @@ export function Submit({
           contact,
           videoUrl: (formData.get("videoUrl") as string) || undefined,
         })
-        if (res?.id && res?.token) newRefs.push({ id: res.id, token: res.token })
+        if (res?.id) count++
       }
 
-      // Remember these submissions on this device so the visitor can track/withdraw them.
-      if (newRefs.length > 0) {
-        writeRefs([...newRefs, ...readRefs()])
-        await refreshMine()
-      }
-
-      const count = newRefs.length
       const noun = mode === "video" ? "Видео" : count > 1 ? `${count} фотографий` : "Фотография"
       setMsg("Отправлено на модерацию. Спасибо!")
       setToast(`${noun} отправлено на модерацию`)
@@ -609,57 +545,6 @@ export function Submit({
             )}
           </div>
         </form>
-
-        {mine.length > 0 && (
-          <div className="mt-16 border-t border-white/10 pt-10">
-            <div className="mb-4 tracking-widest text-white/40" style={{ ...MONO, fontSize: 11 }}>
-              МОИ ЗАГРУЗКИ · {mine.length}
-            </div>
-            <p className="mb-6 max-w-2xl text-white/40" style={{ ...MONO, fontSize: 11 }}>
-              Список сохраняется на этом устройстве. Вы можете отозвать свою работу, пока она не опубликована.
-            </p>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {mine.map((s) => (
-                <div key={s.id} className="flex gap-3 border border-white/10 bg-black p-3">
-                  <div className="h-20 w-20 shrink-0 overflow-hidden border border-white/10 bg-zinc-900">
-                    {s.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={s.imageUrl || "/placeholder.svg"}
-                        alt={s.title}
-                        crossOrigin="anonymous"
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div
-                        className="flex h-full items-center justify-center text-white/30"
-                        style={{ ...MONO, fontSize: 10 }}
-                      >
-                        ВИДЕО
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex min-w-0 flex-1 flex-col justify-between">
-                    <div>
-                      <div className="truncate text-white" style={{ ...MONO, fontSize: 13 }}>
-                        {s.title}
-                      </div>
-                      <StatusBadge status={s.status} />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleWithdraw(s.id)}
-                      className="mt-2 flex items-center gap-1 self-start text-red-400 hover:text-red-300"
-                      style={{ ...MONO, fontSize: 11 }}
-                    >
-                      <Trash2 className="h-3 w-3" /> отозвать
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
 
       {toast && (
@@ -834,20 +719,6 @@ function PhotoEditor({
         </div>
       </div>
     </div>
-  )
-}
-
-function StatusBadge({ status }: { status: string }) {
-  const map: Record<string, { label: string; cls: string }> = {
-    pending: { label: "на модерации", cls: "border-yellow-500/40 bg-yellow-500/10 text-yellow-400" },
-    approved: { label: "опубликовано", cls: "border-lime-400/40 bg-lime-400/10 text-lime-400" },
-    rejected: { label: "отклонено", cls: "border-red-500/40 bg-red-500/10 text-red-400" },
-  }
-  const s = map[status] ?? map.pending
-  return (
-    <span className={`mt-1 inline-block border px-2 py-0.5 ${s.cls}`} style={{ ...MONO, fontSize: 10 }}>
-      {s.label}
-    </span>
   )
 }
 
