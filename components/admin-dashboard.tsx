@@ -6,6 +6,7 @@ import { upload } from "@vercel/blob/client"
 import { authClient } from "@/lib/auth-client"
 import {
   approveSubmission,
+  approveAllSubmissions,
   rejectSubmission,
   deleteSubmission,
   updateSubmission,
@@ -253,6 +254,25 @@ export function AdminDashboard({
               <p className="text-white/40" style={MONO}>
                 Новых заявок нет.
               </p>
+            )}
+            {pending.length > 0 && (
+              <div className="flex items-center justify-between gap-4 border border-lime-400/30 bg-lime-400/5 px-4 py-3">
+                <span className="text-white/60" style={{ ...MONO, fontSize: 12 }}>
+                  Заявок на модерации: {pending.length}
+                </span>
+                <button
+                  disabled={isPending}
+                  onClick={() => {
+                    if (confirm(`Одобрить все заявки (${pending.length})? Они появятся в галерее и видео.`)) {
+                      run(() => approveAllSubmissions())
+                    }
+                  }}
+                  className="bg-lime-400 px-4 py-2 text-black hover:bg-lime-300 disabled:opacity-50"
+                  style={{ ...MONO, fontSize: 11 }}
+                >
+                  ОДОБРИТЬ ВСЕ
+                </button>
+              </div>
             )}
             {pending.map((s) => (
               <div key={s.id} className="grid grid-cols-1 gap-4 border border-white/15 p-4 md:grid-cols-[200px_1fr_auto]">

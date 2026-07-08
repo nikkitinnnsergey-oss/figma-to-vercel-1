@@ -40,11 +40,9 @@ export async function listSubmissions(status?: "pending" | "approved" | "rejecte
   return status ? rows.filter((r) => r.status === status) : rows
 }
 
-export async function approveSubmission(id: number) {
-  const admin = await requireAdmin()
-  const [sub] = await db.select().from(submissions).where(eq(submissions.id, id))
-  if (!sub) throw new Error("Заявка не найдена")
-
+// Publish a single submission into the public content tables and mark it
+// approved. Shared by single- and bulk-approve so behavior stays identical.
+async function publishSubmission(sub: typeof submissions.$inferSelect, reviewerEmail: string) {
   if (sub.kind === "video") {
     await db.insert(videos).values({
       title: sub.title,
@@ -71,13 +69,37 @@ export async function approveSubmission(id: number) {
 
   await db
     .update(submissions)
-    .set({ status: "approved", reviewedAt: new Date(), reviewedBy: admin.email })
-    .where(eq(submissions.id, id))
+    .set({ status: "approved", reviewedAt: new Date(), reviewedBy: reviewerEmail })
+    .where(eq(submissions.id, sub.id))
+}
+
+export async function approveSubmission(id: number) {
+  const admin = await requireAdmin()
+  const [sub] = await db.select().from(submissions).where(eq(submissions.id, id))
+  if (!sub) throw new Error("Заявка не найдена")
+
+  await publishSubmission(sub, admin.email)
 
   revalidatePath("/admin")
   revalidatePath("/gallery")
   revalidatePath("/videos")
   revalidatePath("/")
+}
+
+// Approve every pending submission at once. Returns how many were published.
+export async function approveAllSubmissions() {
+  const admin = await requireAdmin()
+  const pending = await db.select().from(submissions).where(eq(submissions.status, "pending"))
+
+  for (const sub of pending) {
+    await publishSubmission(sub, admin.email)
+  }
+
+  revalidatePath("/admin")
+  revalidatePath("/gallery")
+  revalidatePath("/videos")
+  revalidatePath("/")
+  return { approved: pending.length }
 }
 
 export async function rejectSubmission(id: number) {
