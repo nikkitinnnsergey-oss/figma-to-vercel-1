@@ -24,6 +24,7 @@ import {
 import { TYPES, LOCATIONS, splitArtists, artistCrewPairs, joinPairs, pieceCrews } from "@/lib/pieces-data"
 import { markFeedbackRead, deleteFeedback } from "@/app/actions/feedback"
 import { AdminAddPieceButton, ArtistCrewFields } from "@/components/admin-inline"
+import { thumb } from "@/lib/img"
 
 const MONO = { fontFamily: "'Courier New', monospace" }
 const IMPACT = { fontFamily: "'Impact', 'Arial Black', sans-serif" }
@@ -299,7 +300,7 @@ export function AdminDashboard({
                     title="Открыть окно редактирования"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={s.imageUrl || "/placeholder.svg"} alt={s.title} crossOrigin="anonymous" className="h-full w-full object-cover" />
+                    <img src={thumb(s.imageUrl, 400)} alt={s.title} crossOrigin="anonymous" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                     <span
                       className="absolute inset-0 flex items-center justify-center bg-black/60 text-lime-400 opacity-0 transition group-hover:opacity-100"
                       style={{ ...MONO, fontSize: 11 }}
@@ -377,10 +378,12 @@ export function AdminDashboard({
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={d.imageUrl || "/placeholder.svg"}
-                        alt={d.artist || "черновик"}
-                        crossOrigin="anonymous"
-                        className="h-full w-full object-cover transition group-hover:opacity-70"
+                  src={thumb(d.imageUrl, 400)}
+                    alt={d.artist || "черновик"}
+                    crossOrigin="anonymous"
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover transition group-hover:opacity-70"
                       />
                       <span
                         className="absolute left-1 top-1 bg-black/70 px-1.5 text-lime-400"
@@ -603,10 +606,12 @@ export function AdminDashboard({
                     {a.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={a.imageUrl || "/placeholder.svg"}
-                        alt={a.label}
-                        crossOrigin="anonymous"
-                        className="h-full w-full object-cover"
+                  src={thumb(a.imageUrl, 200)}
+                    alt={a.label}
+                    crossOrigin="anonymous"
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover"
                       />
                     ) : (
                       <div
@@ -715,9 +720,11 @@ function PieceGroup({
             <div className="relative aspect-square w-full overflow-hidden bg-zinc-900">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={p.imageUrl || "/placeholder.svg"}
+                src={thumb(p.imageUrl, 400)}
                 alt={p.title}
                 crossOrigin="anonymous"
+                loading="lazy"
+                decoding="async"
                 className="h-full w-full object-cover"
               />
               <span
