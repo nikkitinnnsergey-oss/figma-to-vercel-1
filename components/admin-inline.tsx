@@ -380,12 +380,20 @@ function UploadCard({
           </span>
         )}
         {item.status === "uploading" && (
-          <span className="absolute inset-x-0 bottom-0 h-1 bg-black/40" aria-hidden>
+          <>
             <span
-              className="block h-full bg-lime-400"
-              style={{ width: `${item.progress}%`, transition: "width 0.2s ease-out" }}
-            />
-          </span>
+              className="absolute inset-0 flex items-center justify-center bg-black/60 text-lime-400"
+              style={{ ...MONO, fontSize: 15, letterSpacing: "0.05em" }}
+            >
+              {`${item.progress}%`}
+            </span>
+            <span className="absolute inset-x-0 bottom-0 h-1.5 bg-black/50" aria-hidden>
+              <span
+                className="block h-full bg-lime-400"
+                style={{ width: `${item.progress}%`, transition: "width 0.2s ease-out" }}
+              />
+            </span>
+          </>
         )}
       </div>
 
@@ -495,6 +503,9 @@ export function AdminAddPieceButton({
   const [items, setItems] = useState<UploadItem[]>([])
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState(false)
+  // Tracks the current upload batch so we can show "залито X из N" while files
+  // are still going up. Cleared once every file in the batch finishes.
+  const [batch, setBatch] = useState<{ done: number; total: number } | null>(null)
   // Synchronous guard against double-submit publishing every draft twice.
   const publishingRef = useRef(false)
   const [error, setError] = useState<string | null>(null)
@@ -557,8 +568,13 @@ export function AdminAddPieceButton({
     if (!fileList) return
     setError(null)
     const files = Array.from(fileList)
-    for (const file of files) {
-      if (items.length >= MAX_UPLOADS) break
+    // Only upload as many as fit in the remaining slots.
+    const available = Math.max(0, MAX_UPLOADS - items.length)
+    const toUpload = files.slice(0, available)
+    if (toUpload.length === 0) return
+    // Grow the batch total (a second selection while uploading just adds to it).
+    setBatch((prev) => ({ done: prev?.done ?? 0, total: (prev?.total ?? 0) + toUpload.length }))
+    for (const file of toUpload) {
       const key = `${file.name}-${file.size}-${Math.random().toString(36).slice(2)}`
       const previewUrl = URL.createObjectURL(file)
       const draftItem: UploadItem = {
@@ -584,6 +600,13 @@ export function AdminAddPieceButton({
       } catch (err) {
         patchItem(key, { status: "error" })
         setError(err instanceof Error ? err.message : "Ошибка загрузки")
+      } finally {
+        // Advance the batch counter; clear it once the whole batch is done.
+        setBatch((prev) => {
+          if (!prev) return null
+          const done = prev.done + 1
+          return done >= prev.total ? null : { ...prev, done }
+        })
       }
     }
   }
@@ -614,6 +637,7 @@ export function AdminAddPieceButton({
     const drafts = items.filter((it) => it.draftId != null)
     items.forEach((it) => it.previewUrl.startsWith("blob:") && URL.revokeObjectURL(it.previewUrl))
     setItems([])
+    setBatch(null)
     setError(null)
     await Promise.all(drafts.map((it) => deleteDraft(it.draftId as number).catch(() => {})))
   }
@@ -623,6 +647,7 @@ export function AdminAddPieceButton({
     if (busy) return
     items.forEach((it) => it.previewUrl.startsWith("blob:") && URL.revokeObjectURL(it.previewUrl))
     setItems([])
+    setBatch(null)
     setError(null)
     setOpen(false)
   }
@@ -747,7 +772,9 @@ export function AdminAddPieceButton({
 
             {items.length > 0 && (
               <div className="flex items-center justify-between" style={{ ...MONO, fontSize: 11 }}>
-                <span className="text-white/50">{`фото: ${items.length} / ${MAX_UPLOADS}`}</span>
+                <span className={batch ? "text-lime-400" : "text-white/50"}>
+                  {batch ? `залито ${batch.done} из ${batch.total}` : `фото: ${items.length} / ${MAX_UPLOADS}`}
+                </span>
                 <button
                   type="button"
                   onClick={clearAll}
