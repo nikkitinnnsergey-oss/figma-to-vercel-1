@@ -128,6 +128,28 @@ export async function deleteSubmission(id: number) {
   revalidatePath("/admin")
 }
 
+// Delete every pending submission at once. Each is archived first (same as
+// single delete) so it can still be restored. Returns how many were removed.
+export async function deleteAllSubmissions() {
+  await requireAdmin()
+  const pending = await db.select().from(submissions).where(eq(submissions.status, "pending"))
+
+  for (const row of pending) {
+    await archiveItem({
+      kind: "submission",
+      originalId: row.id,
+      label: row.title || row.artist || "Заявка",
+      imageUrl: row.imageUrl,
+      blobPathname: blobPathnameFromUrl(row.imageUrl),
+      row,
+    })
+    await db.delete(submissions).where(eq(submissions.id, row.id))
+  }
+
+  revalidatePath("/admin")
+  return { deleted: pending.length }
+}
+
 // Edit a pending submission's metadata before approving it (image stays as is).
 export async function updateSubmission(id: number, formData: FormData) {
   await requireAdmin()

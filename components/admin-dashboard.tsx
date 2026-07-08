@@ -9,6 +9,7 @@ import {
   approveAllSubmissions,
   rejectSubmission,
   deleteSubmission,
+  deleteAllSubmissions,
   updateSubmission,
   addPiece,
   addVideo,
@@ -260,18 +261,32 @@ export function AdminDashboard({
                 <span className="text-white/60" style={{ ...MONO, fontSize: 12 }}>
                   Заявок на модерации: {pending.length}
                 </span>
-                <button
-                  disabled={isPending}
-                  onClick={() => {
-                    if (confirm(`Одобрить все заявки (${pending.length})? Они появятся в галерее и видео.`)) {
-                      run(() => approveAllSubmissions())
-                    }
-                  }}
-                  className="bg-lime-400 px-4 py-2 text-black hover:bg-lime-300 disabled:opacity-50"
-                  style={{ ...MONO, fontSize: 11 }}
-                >
-                  ОДОБРИТЬ ВСЕ
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    disabled={isPending}
+                    onClick={() => {
+                      if (confirm(`Одобрить все заявки (${pending.length})? Они появятся в галерее и видео.`)) {
+                        run(() => approveAllSubmissions())
+                      }
+                    }}
+                    className="bg-lime-400 px-4 py-2 text-black hover:bg-lime-300 disabled:opacity-50"
+                    style={{ ...MONO, fontSize: 11 }}
+                  >
+                    ОДОБРИТЬ ВСЕ
+                  </button>
+                  <button
+                    disabled={isPending}
+                    onClick={() => {
+                      if (confirm(`Удалить все заявки (${pending.length})? Их можно будет восстановить из архива.`)) {
+                        run(() => deleteAllSubmissions())
+                      }
+                    }}
+                    className="border border-white/20 px-4 py-2 hover:border-red-500 hover:text-red-400 disabled:opacity-50"
+                    style={{ ...MONO, fontSize: 11 }}
+                  >
+                    УДАЛИТЬ ВСЕ
+                  </button>
+                </div>
               </div>
             )}
             {pending.map((s) => (
@@ -330,7 +345,7 @@ export function AdminDashboard({
                     className="border border-white/20 px-4 py-2 hover:border-red-500 hover:text-red-400 disabled:opacity-50"
                     style={{ ...MONO, fontSize: 11 }}
                   >
-                    ОТКЛОНИТЬ
+                    ОТК��ОНИТЬ
                   </button>
                 </div>
               </div>
