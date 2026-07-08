@@ -12,7 +12,7 @@ import {
   purgeArchivedRow,
   ARCHIVE_RETENTION_DAYS,
 } from "@/lib/archive"
-import { joinPairs } from "@/lib/pieces-data"
+import { joinPairs, artistCrewPairs } from "@/lib/pieces-data"
 
 // Collect the paired "artist"/"crew" inputs from a form into aligned,
 // comma-separated strings so художник и его команда связаны по позиции.
@@ -394,6 +394,64 @@ export async function addArtist(name: string) {
 export async function deleteArtist(id: number) {
   await requireAdmin()
   await db.delete(artists).where(eq(artists.id, id))
+  revalidateContent()
+}
+
+// Rename an artist everywhere it appears: the curated directory entry AND the
+// aligned artist token on every published piece (crew alignment preserved).
+// Works whether the artist exists only in the directory, only on pieces, or both.
+export async function renameArtist(oldName: string, newName: string) {
+  await requireAdmin()
+  const from = oldName?.trim()
+  const to = newName?.trim()
+  if (!from) throw new Error("Не указан художник")
+  if (!to) throw new Error("Введите новое имя")
+  if (from === to) return
+
+  // Directory: drop the old name, add the new one (skip if it already exists).
+  await db.delete(artists).where(eq(artists.name, from))
+  await db.insert(artists).values({ name: to }).onConflictDoNothing()
+
+  // Pieces: replace the matching artist token, keeping crew alignment intact.
+  const all = await db.select().from(pieces)
+  for (const p of all) {
+    const pairs = artistCrewPairs(p.artist, p.crew)
+    if (!pairs.some((pr) => pr.artist === from)) continue
+    const joined = joinPairs(
+      pairs.map((pr) => (pr.artist === from ? to : pr.artist)),
+      pairs.map((pr) => pr.crew),
+    )
+    await db.update(pieces).set({ artist: joined.artist, crew: joined.crew }).where(eq(pieces.id, p.id))
+  }
+
+  revalidateContent()
+}
+
+// Delete an artist "block" by name: remove the curated directory entry and
+// strip the artist (and its aligned crew) from every piece. A piece left with
+// no artist becomes "?" (unknown) so the photo itself is never lost.
+export async function deleteArtistByName(name: string) {
+  await requireAdmin()
+  const target = name?.trim()
+  if (!target) throw new Error("Не указан художник")
+
+  await db.delete(artists).where(eq(artists.name, target))
+
+  const all = await db.select().from(pieces)
+  for (const p of all) {
+    const pairs = artistCrewPairs(p.artist, p.crew)
+    if (!pairs.some((pr) => pr.artist === target)) continue
+    const kept = pairs.filter((pr) => pr.artist !== target)
+    const joined = joinPairs(
+      kept.map((pr) => pr.artist),
+      kept.map((pr) => pr.crew),
+    )
+    await db
+      .update(pieces)
+      .set({ artist: joined.artist || "?", crew: joined.crew })
+      .where(eq(pieces.id, p.id))
+  }
+
   revalidateContent()
 }
 

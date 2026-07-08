@@ -4,7 +4,7 @@ import { useMemo } from "react"
 import Link from "next/link"
 import { PIECES, MONO, IMPACT, splitArtists, artistCrewPairs, type Piece } from "@/lib/pieces-data"
 import { SectionTitle } from "@/components/gallery"
-import { AdminAddCrewTile, AdminAddArtistTile, AdminAddPieceButton } from "@/components/admin-inline"
+import { AdminAddCrewTile, AdminAddArtistTile, AdminAddPieceButton, AdminArtistControls } from "@/components/admin-inline"
 
 // Имена-заглушки для неизвестных авторов/команд ("?", "__" и т.п.). Их видят
 // только админы — обычным пользователям такие карточки не показываем.
@@ -104,6 +104,7 @@ export function Artists({
                   <span>{hasYears ? (min === max ? min : `${min}—${max}`) : ""}</span>
                 </div>
                 </Link>
+                {isAdmin && <AdminArtistControls name={name} count={info.count} />}
               </div>
             )
           })}

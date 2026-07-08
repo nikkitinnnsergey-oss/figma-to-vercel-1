@@ -11,6 +11,8 @@ import {
   deletePiece,
   addCrew,
   addArtist,
+  renameArtist,
+  deleteArtistByName,
   createDraft,
   listDrafts,
   updateDraft,
@@ -1028,4 +1030,111 @@ export function AdminAddCrewTile() {
 
 export function AdminAddArtistTile() {
   return <AddNameTile label="НОВЫЙ ХУДОЖНИК" placeholder="Имя художника" action={addArtist} />
+}
+
+// Rename / delete controls shown on an artist card (admin only). Operates by
+// name and, on the server, updates both the directory and every piece.
+export function AdminArtistControls({ name, count }: { name: string; count: number }) {
+  const router = useRouter()
+  const [editing, setEditing] = useState(false)
+  const [value, setValue] = useState(name)
+  const [error, setError] = useState<string | null>(null)
+  const [isPending, startTransition] = useTransition()
+
+  function onRename() {
+    const next = value.trim()
+    if (!next || next === name) {
+      setEditing(false)
+      return
+    }
+    setError(null)
+    startTransition(async () => {
+      try {
+        await renameArtist(name, next)
+        setEditing(false)
+        router.refresh()
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Ошибка переименования")
+      }
+    })
+  }
+
+  function onDelete(e: React.MouseEvent) {
+    e.preventDefault()
+    e.stopPropagation()
+    const warn =
+      count > 0
+        ? `Удалить художника «${name}»? У него ${count} работ(ы) — они останутся, но без этого автора (одиночные станут «?»).`
+        : `Удалить художника «${name}»?`
+    if (!confirm(warn)) return
+    startTransition(async () => {
+      await deleteArtistByName(name)
+      router.refresh()
+    })
+  }
+
+  return (
+    <>
+      <div className="absolute bottom-3 right-3 z-10 flex gap-1 opacity-0 transition focus-within:opacity-100 group-hover:opacity-100">
+        <button
+          type="button"
+          aria-label={`Переименовать ${name}`}
+          onClick={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            setValue(name)
+            setEditing(true)
+          }}
+          className="flex h-8 w-8 items-center justify-center border border-lime-400/60 bg-black/80 text-lime-400 transition hover:bg-lime-400 hover:text-black"
+        >
+          <Pencil className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          aria-label={`Удалить ${name}`}
+          disabled={isPending}
+          onClick={onDelete}
+          className="flex h-8 w-8 items-center justify-center border border-red-500/60 bg-black/80 text-red-400 transition hover:bg-red-500 hover:text-white disabled:opacity-50"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      </div>
+
+      {editing && (
+        <Modal title="Переименовать художника" onClose={() => setEditing(false)}>
+          <div className="space-y-4">
+            <input
+              autoFocus
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !(e.nativeEvent as KeyboardEvent).isComposing && e.keyCode !== 229) {
+                  e.preventDefault()
+                  onRename()
+                }
+                if (e.key === "Escape") setEditing(false)
+              }}
+              placeholder="Имя художника"
+              className={inputCls}
+              style={{ ...MONO, fontSize: 14 }}
+            />
+            {error && (
+              <p className="border border-red-500/40 bg-red-500/10 px-3 py-2 text-red-400" style={{ ...MONO, fontSize: 12 }}>
+                {error}
+              </p>
+            )}
+            <button
+              type="button"
+              disabled={isPending || !value.trim() || value.trim() === name}
+              onClick={onRename}
+              className="w-full bg-lime-400 px-6 py-3 text-black transition hover:bg-lime-300 disabled:opacity-50"
+              style={{ ...MONO, letterSpacing: "0.2em", fontSize: 13 }}
+            >
+              {isPending ? "..." : "СОХРАНИТЬ"}
+            </button>
+          </div>
+        </Modal>
+      )}
+    </>
+  )
 }
