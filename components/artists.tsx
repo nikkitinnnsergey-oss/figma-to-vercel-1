@@ -2,7 +2,7 @@
 
 import { useMemo } from "react"
 import Link from "next/link"
-import { PIECES, MONO, IMPACT, splitArtists, artistCrewPairs, type Piece } from "@/lib/pieces-data"
+import { PIECES, MONO, IMPACT, splitArtists, artistCrewPairs, crewsInCell, type Piece } from "@/lib/pieces-data"
 import { SectionTitle } from "@/components/gallery"
 import { AdminAddCrewTile, AdminAddArtistTile, AdminAddPieceButton, AdminArtistControls } from "@/components/admin-inline"
 
@@ -36,7 +36,8 @@ export function Artists({
       artistCrewPairs(p.artist, p.crew).forEach(({ artist: name, crew }) => {
         const e = map.get(name) ?? { count: 0, crews: new Set<string>(), years: [] }
         e.count++
-        if (crew && crew !== "—") e.crews.add(crew)
+        // У художника может быть несколько команд в одной ячейке ("SAR, WPC").
+        crewsInCell(crew).forEach((c) => e.crews.add(c))
         if (p.crew2 && p.crew2 !== "—") e.crews.add(p.crew2)
         e.years.push(p.year)
         map.set(name, e)
@@ -149,10 +150,12 @@ export function Crews({
       // Собираем художников по каждой команде в рамках работы (связь по позиции).
       const byCrew = new Map<string, string[]>()
       artistCrewPairs(p.artist, p.crew).forEach(({ artist, crew }) => {
-        if (!crew) return
-        const arr = byCrew.get(crew) ?? []
-        if (artist) arr.push(artist)
-        byCrew.set(crew, arr)
+        // Разворачиваем несколько команд одного художника в отдельные записи.
+        crewsInCell(crew).forEach((name) => {
+          const arr = byCrew.get(name) ?? []
+          if (artist) arr.push(artist)
+          byCrew.set(name, arr)
+        })
       })
       // Устаревшее второе поле команды — без привязки к конкретному художнику.
       if (p.crew2 && p.crew2 !== "—" && !byCrew.has(p.crew2)) {

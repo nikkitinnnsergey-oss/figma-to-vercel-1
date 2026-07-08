@@ -37,10 +37,16 @@ export function joinArtists(values: (string | null | undefined)[]): string {
   return out.join(", ")
 }
 
-// Художник и его команда хранятся позиционно: `artist` = "Kabel, KK" и
+// Художник и его команды хранятся позиционно: `artist` = "Kabel, KK" и
 // `crew` = "SAR, XYZ" — индексы совпадают (Kabel ↔ SAR, KK ↔ XYZ).
+//
+// У одного художника может быть НЕСКОЛЬКО команд. Поскольку запятая уже
+// разделяет пары (художников), команды внутри одной ячейки хранятся через "/"
+// ("SAR/WPC"). В интерфейсе пользователь вводит их привычно через запятую —
+// разбор ниже принимает и запятую, и слэш. Старые данные слэшей не содержат,
+// поэтому формат обратно совместим.
 
-// Разбить поле команд в массив, сохраняя позиции (пустые ячейки допустимы).
+// Разбить поле команд по позициям художников (ячейка может содержать "SAR/WPC").
 function splitCrewsAligned(value: string | null | undefined): string[] {
   if (!value) return []
   return value.split(",").map((s) => {
@@ -49,9 +55,21 @@ function splitCrewsAligned(value: string | null | undefined): string[] {
   })
 }
 
+// Отдельные команды из одной ячейки: принимает и "/", и запятую как разделитель.
+export function crewsInCell(cell: string | null | undefined): string[] {
+  if (!cell) return []
+  return cell
+    .split(/[,/]/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0 && s !== "—")
+}
+
 // Все уникальные команды работы (для фильтров и агрегаций), включая устаревшее crew2.
 export function pieceCrews(piece: { crew?: string | null; crew2?: string | null }): string[] {
-  const all = [...splitCrewsAligned(piece.crew), ...(piece.crew2 ? [piece.crew2] : [])]
+  const all = [
+    ...splitCrewsAligned(piece.crew).flatMap((cell) => crewsInCell(cell)),
+    ...(piece.crew2 ? [piece.crew2] : []),
+  ]
   const seen = new Set<string>()
   const out: string[] = []
   for (const c of all) {
@@ -64,18 +82,21 @@ export function pieceCrews(piece: { crew?: string | null; crew2?: string | null 
   return out
 }
 
-// Пары «художник → команда», выровненные по позиции. Строки без художника пропускаются.
+// Пары «художник → команды», выровненные по позиции. Строки без художника
+// пропускаются. Поле `crew` — человекочитаемое ("SAR, WPC"), готовое для показа
+// и для инпутов. Отдельные команды доставайте через `crewsInCell(pair.crew)`.
 export function artistCrewPairs(
   artist: string | null | undefined,
   crew: string | null | undefined,
 ): { artist: string; crew: string }[] {
   const artists = splitArtists(artist)
-  const crews = splitCrewsAligned(crew)
-  return artists.map((name, i) => ({ artist: name, crew: crews[i] ?? "" }))
+  const cells = splitCrewsAligned(crew)
+  return artists.map((name, i) => ({ artist: name, crew: crewsInCell(cells[i]).join(", ") }))
 }
 
 // Собрать выровненные массивы имён/команд в строки для хранения.
 // Пропускает строки без художника, но сохраняет выравнивание команд.
+// Несколько команд одного художника нормализуются в "SAR/WPC".
 export function joinPairs(
   artistValues: (string | null | undefined)[],
   crewValues: (string | null | undefined)[],
@@ -87,8 +108,12 @@ export function joinPairs(
     const name = (artistValues[i] ?? "").trim()
     if (!name || name === "—") continue
     artistsOut.push(name)
-    const crew = (crewValues[i] ?? "").trim()
-    crewsOut.push(crew === "—" ? "" : crew)
+    // Уникализируем команды ячейки и склеиваем через "/".
+    const crews: string[] = []
+    for (const c of crewsInCell(crewValues[i])) {
+      if (!crews.some((x) => x.toLowerCase() === c.toLowerCase())) crews.push(c)
+    }
+    crewsOut.push(crews.join("/"))
   }
   return { artist: artistsOut.join(", "), crew: crewsOut.join(", ") }
 }
