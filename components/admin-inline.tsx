@@ -5,6 +5,7 @@ import { useState, useTransition, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Plus, Pencil, Trash2, X, Upload } from "lucide-react"
 import { MONO, IMPACT, TYPES, LOCATIONS, MAX_ARTISTS, artistCrewPairs, joinPairs, type Piece } from "@/lib/pieces-data"
+import { ZoomableImage } from "@/components/zoomable-image"
 import {
   updatePiece,
   deletePiece,
@@ -353,16 +354,25 @@ function UploadCard({
   const smallInput =
     "w-full border border-white/20 bg-black px-2 py-1.5 text-white placeholder:text-white/30 focus:border-lime-400 focus:outline-none disabled:opacity-60"
   const busy = disabled || item.status === "uploading"
+  // Toggles the full-screen preview when the thumbnail is clicked.
+  const [zoom, setZoom] = useState(false)
 
   return (
     <div className="flex gap-3 border border-white/10 bg-black/40 p-3">
-      <div className="relative h-24 w-24 shrink-0 overflow-hidden border border-white/10 bg-black">
+      <button
+        type="button"
+        onClick={() => item.previewUrl && item.status !== "uploading" && setZoom(true)}
+        disabled={!item.previewUrl || item.status === "uploading"}
+        aria-label={`Открыть фото ${index + 1}`}
+        title="Открыть фото"
+        className="group relative h-24 w-24 shrink-0 cursor-zoom-in overflow-hidden border border-white/10 bg-black disabled:cursor-default"
+      >
         {item.previewUrl && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={item.previewUrl || "/placeholder.svg"}
             alt={`Превью ${index + 1}`}
-            className="h-full w-full object-cover"
+            className="h-full w-full object-cover transition group-hover:opacity-80"
           />
         )}
         <span
@@ -395,7 +405,29 @@ function UploadCard({
             </span>
           </>
         )}
-      </div>
+      </button>
+
+      {zoom && item.previewUrl && (
+        <div
+          className="fixed inset-0 z-[60] flex flex-col bg-black"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Фото ${index + 1}`}
+          onClick={() => setZoom(false)}
+        >
+          <div className="flex items-center justify-end border-b border-white/10 px-6 py-4">
+            <button
+              type="button"
+              onClick={() => setZoom(false)}
+              aria-label="Закрыть"
+              className="flex h-10 w-10 shrink-0 items-center justify-center border border-white/20 text-white transition hover:border-lime-400 hover:text-lime-400"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+          <ZoomableImage src={item.previewUrl} alt={`Фото ${index + 1}`} />
+        </div>
+      )}
 
       <div className="flex flex-1 flex-col gap-2" style={MONO}>
         {(() => {
