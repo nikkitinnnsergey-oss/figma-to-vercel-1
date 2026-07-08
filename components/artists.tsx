@@ -6,6 +6,13 @@ import { PIECES, MONO, IMPACT, splitArtists, artistCrewPairs, type Piece } from 
 import { SectionTitle } from "@/components/gallery"
 import { AdminAddCrewTile, AdminAddArtistTile, AdminAddPieceButton } from "@/components/admin-inline"
 
+// Имена-заглушки для неизвестных авторов/команд ("?", "__" и т.п.). Их видят
+// только админы — обычным пользователям такие карточки не показываем.
+function isPlaceholderName(name: string) {
+  const n = name.trim()
+  return n === "" || n === "?" || /^[_—-]+$/.test(n)
+}
+
 export function Artists({
   items = PIECES,
   artistNames,
@@ -36,8 +43,8 @@ export function Artists({
       })
     })
     return Array.from(map.entries())
-      // Художника-заглушку "?" (неизвестный автор) видят только админы.
-      .filter(([name]) => isAdmin || name !== "?")
+      // Художников-заглушки ("?", "__") видят только админы.
+      .filter(([name]) => isAdmin || !isPlaceholderName(name))
       .sort((a, b) => a[0].localeCompare(b[0], "ru"))
       .slice(0, 9)
   }, [items, artistNames, isAdmin])
@@ -159,8 +166,8 @@ export function Crews({
       })
     })
     return Array.from(map.entries())
-      // Команду-заглушку "?" (неизвестная команда) видят только админы.
-      .filter(([name]) => isAdmin || name !== "?")
+      // Команды-заглушки ("?", "__") видят только админы.
+      .filter(([name]) => isAdmin || !isPlaceholderName(name))
       .sort((a, b) => a[0].localeCompare(b[0], "ru"))
   }, [items, crewNames, isAdmin])
 
