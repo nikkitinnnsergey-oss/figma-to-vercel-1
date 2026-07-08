@@ -156,8 +156,11 @@ export function Crews({
         map.set(name, e)
       })
     })
-    return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0], "ru"))
-  }, [items, crewNames])
+    return Array.from(map.entries())
+      // Команду-заглушку "?" (неизвестная команда) видят только админы.
+      .filter(([name]) => isAdmin || name !== "?")
+      .sort((a, b) => a[0].localeCompare(b[0], "ru"))
+  }, [items, crewNames, isAdmin])
 
   return (
     <section id="crews" className="border-b border-lime-400/20 bg-zinc-950">
