@@ -36,9 +36,11 @@ export function Artists({
       })
     })
     return Array.from(map.entries())
+      // Художника-заглушку "?" (неизвестный автор) видят только админы.
+      .filter(([name]) => isAdmin || name !== "?")
       .sort((a, b) => a[0].localeCompare(b[0], "ru"))
       .slice(0, 9)
-  }, [items, artistNames])
+  }, [items, artistNames, isAdmin])
 
   return (
     <section id="artists" className="border-b border-lime-400/20 bg-black">
