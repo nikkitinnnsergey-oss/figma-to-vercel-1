@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { VIDEOS, type Video } from "@/lib/pieces-data"
 import { SectionTitle } from "@/components/gallery"
+import { thumb } from "@/lib/img"
 import { Play } from "lucide-react"
 
 export function Videos({ items = VIDEOS }: { items?: Video[] }) {
@@ -43,9 +44,11 @@ export function Videos({ items = VIDEOS }: { items?: Video[] }) {
             >
               <div className="relative aspect-video overflow-hidden">
                 <img
-                  src={v.thumbnail || "/placeholder.svg"}
+                  src={thumb(v.thumbnail, 800)}
                   alt={v.title}
                   crossOrigin="anonymous"
+                  loading="lazy"
+                  decoding="async"
                   className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />

@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
     // Non-resized path: stream the original straight through (fast, no buffering).
     if (!width) {
       const headers: Record<string, string> = {
-        "Content-Type": result.blob.contentType,
+        "Content-Type": result.blob.contentType ?? "application/octet-stream",
         ETag: result.blob.etag,
         "Cache-Control": "public, max-age=31536000, immutable",
       }
@@ -81,7 +81,7 @@ export async function GET(request: NextRequest) {
     if (!isImage) {
       return new NextResponse(result.stream, {
         headers: {
-          "Content-Type": result.blob.contentType,
+          "Content-Type": result.blob.contentType ?? "application/octet-stream",
           ETag: result.blob.etag,
           "Cache-Control": "public, max-age=31536000, immutable",
         },

@@ -4,6 +4,7 @@ import type React from "react"
 import { useMemo, useState, useEffect } from "react"
 import { Filter, X } from "lucide-react"
 import { PIECES, TYPES, MONO, IMPACT, splitArtists, artistCrewPairs, pieceCrews, type Piece } from "@/lib/pieces-data"
+import { thumb } from "@/lib/img"
 
 // Показывает подписи «Художник (Команда)» для каждой связанной пары.
 // Художник — белым, команда — лаймовым в скобках. Год добавляется, если задан.
@@ -239,9 +240,11 @@ function PieceCard({
       {adminControls}
       <div className="relative aspect-[4/3] overflow-hidden">
         <img
-          src={piece.image || "/placeholder.svg"}
+          src={thumb(piece.image, 800)}
           alt={piece.title}
           crossOrigin="anonymous"
+          loading="lazy"
+          decoding="async"
           className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
         />
         {piece.year ? (

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { HERO_IMAGES, MONO, IMPACT } from "@/lib/pieces-data"
+import { thumb } from "@/lib/img"
 
 export function Hero() {
   const [current, setCurrent] = useState(0)
@@ -23,7 +24,7 @@ export function Hero() {
       >
         {HERO_IMAGES.map((src, i) => (
           <div key={i} className="relative opacity-40" style={{ width: `${100 / HERO_IMAGES.length}%`, flexShrink: 0 }}>
-            <img src={src || "/placeholder.svg"} alt="" crossOrigin="anonymous" className="h-full w-full object-cover absolute inset-0" />
+            <img src={thumb(src, 1200)} alt="" crossOrigin="anonymous" decoding="async" className="h-full w-full object-cover absolute inset-0" />
           </div>
         ))}
       </div>
