@@ -2,8 +2,19 @@
 
 import type React from "react"
 import { useMemo, useState, useEffect } from "react"
+import Link from "next/link"
 import { Filter, X } from "lucide-react"
-import { PIECES, TYPES, MONO, IMPACT, splitArtists, artistCrewPairs, pieceCrews, type Piece } from "@/lib/pieces-data"
+import {
+  PIECES,
+  TYPES,
+  MONO,
+  IMPACT,
+  splitArtists,
+  artistCrewPairs,
+  crewsInCell,
+  pieceCrews,
+  type Piece,
+} from "@/lib/pieces-data"
 import { thumb } from "@/lib/img"
 
 // Показывает подписи «Художник (Команда)» для каждой связанной пары.
@@ -12,13 +23,35 @@ function PieceCredit({ piece, withYear }: { piece: Piece; withYear?: boolean }) 
   const pairs = artistCrewPairs(piece.artist, piece.crew)
   return (
     <>
-      {pairs.map((p, i) => (
-        <span key={`${p.artist}-${i}`}>
-          {i > 0 ? " · " : ""}
-          {p.artist}
-          {p.crew ? <span className="text-lime-400">{` (${p.crew})`}</span> : ""}
-        </span>
-      ))}
+      {pairs.map((p, i) => {
+        // У художника может быть несколько команд ("SAR, WPC") — каждая ведёт
+        // на страницу галереи, отфильтрованную по этой команде.
+        const crews = crewsInCell(p.crew)
+        return (
+          <span key={`${p.artist}-${i}`}>
+            {i > 0 ? " · " : ""}
+            {p.artist}
+            {crews.length > 0 ? (
+              <span className="text-lime-400">
+                {" ("}
+                {crews.map((c, j) => (
+                  <span key={c}>
+                    {j > 0 ? ", " : ""}
+                    <Link
+                      href={`/gallery?crew=${encodeURIComponent(c)}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className="hover:text-lime-300 hover:underline"
+                    >
+                      {c}
+                    </Link>
+                  </span>
+                ))}
+                {")"}
+              </span>
+            ) : null}
+          </span>
+        )
+      })}
       {withYear && piece.year ? ` · ${piece.year}` : ""}
     </>
   )
