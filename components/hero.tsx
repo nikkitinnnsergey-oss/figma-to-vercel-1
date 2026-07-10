@@ -5,28 +5,53 @@ import { HERO_IMAGES, MONO, IMPACT, type Piece } from "@/lib/pieces-data"
 import { thumb } from "@/lib/img"
 import { artistCrewPairs } from "@/lib/pieces-data"
 
-// Pick up to MAX_SLIDES random pieces that have a real image URL, falling back
-// to the curated static list if the gallery is still empty.
+// Pick up to MAX_SLIDES pieces that visually complement the hero text.
+// Priority 1: train pieces (FREIGHT / WHOLECAR / PANEL) — wide, horizontal,
+//             thematically "Gorkovskoe direction / rail archive".
+// Priority 2: large wall pieces (PIECE).
+// Excluded: TAG, THROW-UP — too small to work as atmospheric backgrounds.
 const MAX_SLIDES = 12
 const INTERVAL_MS = 4500
 
+const TRAIN_TYPES = new Set(["FREIGHT", "WHOLECAR", "PANEL"])
+const WALL_TYPES = new Set(["PIECE"])
+
+function shuffle<T>(arr: T[]): T[] {
+  return [...arr].sort(() => 0.5 - Math.random())
+}
+
+function toSlide(p: Piece) {
+  const pairs = artistCrewPairs(p.artist, p.crew)
+  const name = pairs
+    .filter((pair) => pair.artist && pair.artist !== "—")
+    .map((pair) => pair.artist)
+    .slice(0, 3)
+    .join(", ")
+  return { src: p.image ?? "", artist: name, year: p.year ?? 0 }
+}
+
 function buildSlides(items: Piece[]): { src: string; artist: string; year: number }[] {
   const withImages = items.filter((p) => p.image && !p.image.includes("placeholder"))
-  const pool = withImages.length >= 4 ? withImages : []
-  if (pool.length === 0) {
+  if (withImages.length === 0) {
     return HERO_IMAGES.map((src) => ({ src, artist: "", year: 0 }))
   }
-  // Shuffle deterministically on the client so SSR and hydration match.
-  const shuffled = [...pool].sort(() => 0.5 - Math.random())
-  return shuffled.slice(0, MAX_SLIDES).map((p) => {
-    const pairs = artistCrewPairs(p.artist, p.crew)
-    const name = pairs
-      .filter((pair) => pair.artist && pair.artist !== "—")
-      .map((pair) => pair.artist)
-      .slice(0, 3)
-      .join(", ")
-    return { src: p.image ?? "", artist: name, year: p.year ?? 0 }
-  })
+
+  const trains = shuffle(withImages.filter((p) => TRAIN_TYPES.has((p.type ?? "").toUpperCase())))
+  const walls  = shuffle(withImages.filter((p) => WALL_TYPES.has((p.type ?? "").toUpperCase())))
+
+  // Fill up to MAX_SLIDES: trains first, then walls, then anything else if still short.
+  const pool: Piece[] = []
+  const used = new Set<string>()
+  const add = (ps: Piece[]) => { for (const p of ps) { if (pool.length >= MAX_SLIDES) break; if (!used.has(p.id)) { used.add(p.id); pool.push(p) } } }
+
+  add(trains)
+  add(walls)
+  // Fallback: add any remaining piece types if the archive is small.
+  if (pool.length < 4) {
+    add(shuffle(withImages.filter((p) => !TRAIN_TYPES.has((p.type ?? "").toUpperCase()) && !WALL_TYPES.has((p.type ?? "").toUpperCase()))))
+  }
+
+  return (pool.length > 0 ? pool : withImages.slice(0, MAX_SLIDES)).map(toSlide)
 }
 
 export function Hero({ items = [] }: { items?: Piece[] }) {
