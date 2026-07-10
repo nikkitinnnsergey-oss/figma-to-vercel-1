@@ -53,7 +53,7 @@ export async function restoreArchivedRow(id: number) {
     case "piece":
       await db.insert(pieces).values({
         title: (data.title as string) ?? (data.artist as string) ?? "untitled",
-        artist: (data.artist as string) ?? "unknown",
+        artist: (data.artist as string) ?? "unknown authors",
         crew: (data.crew as string) ?? null,
         year: (data.year as number) ?? null,
         type: (data.type as string) ?? "train",

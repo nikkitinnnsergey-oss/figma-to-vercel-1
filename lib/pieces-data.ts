@@ -14,6 +14,9 @@ export type Piece = {
 // в редакторе галереи, админке, мультизагрузке и публичной форме.
 export const MAX_ARTISTS = 15
 
+// Единое имя для работ с неизвестным автором — отображается везде в интерфейсе.
+export const UNKNOWN_AUTHOR = "unknown authors"
+
 // Несколько художников хранятся в одном поле `artist` строкой через запятую.
 // Эти хелперы превращают её в массив имён и обратно.
 export function splitArtists(value: string | null | undefined): string[] {

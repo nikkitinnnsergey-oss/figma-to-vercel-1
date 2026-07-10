@@ -2,7 +2,7 @@
 
 import { useMemo } from "react"
 import Link from "next/link"
-import { PIECES, MONO, IMPACT, splitArtists, artistCrewPairs, crewsInCell, type Piece } from "@/lib/pieces-data"
+import { PIECES, MONO, IMPACT, splitArtists, artistCrewPairs, crewsInCell, UNKNOWN_AUTHOR, type Piece } from "@/lib/pieces-data"
 import { SectionTitle } from "@/components/gallery"
 import { AdminAddCrewTile, AdminAddArtistTile, AdminAddPieceButton, AdminArtistControls } from "@/components/admin-inline"
 
@@ -46,7 +46,6 @@ export function Artists({
     return Array.from(map.entries())
       // Художников-заглушки ("?", "__") видят только админы.
       .filter(([name]) => isAdmin || !isPlaceholderName(name))
-      .sort((a, b) => a[0].localeCompare(b[0], "ru"))
       .slice(0, 9)
   }, [items, artistNames, isAdmin])
 

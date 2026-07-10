@@ -60,7 +60,7 @@ async function publishSubmission(sub: typeof submissions.$inferSelect, reviewerE
   if (sub.kind === "video") {
     await db.insert(videos).values({
       title: sub.title,
-      author: sub.artist ?? "unknown",
+      author: sub.artist ?? "unknown authors",
       year: sub.year,
       platform: detectPlatform(sub.videoUrl ?? ""),
       url: sub.videoUrl ?? "",
@@ -69,7 +69,7 @@ async function publishSubmission(sub: typeof submissions.$inferSelect, reviewerE
   } else {
     await db.insert(pieces).values({
       title: sub.title,
-      artist: sub.artist ?? "unknown",
+      artist: sub.artist ?? "unknown authors",
       crew: sub.crew,
       crew2: sub.crew2,
       year: sub.year,
