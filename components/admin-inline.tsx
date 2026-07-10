@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { Plus, Pencil, Trash2, X, Upload } from "lucide-react"
 import { MONO, IMPACT, TYPES, LOCATIONS, MAX_ARTISTS, artistCrewPairs, joinPairs, type Piece } from "@/lib/pieces-data"
 import { ZoomableImage } from "@/components/zoomable-image"
+import { isSupportedImageFile, prepareImageForUpload } from "@/lib/image-file"
 import {
   updatePiece,
   deletePiece,
@@ -611,15 +612,31 @@ export function AdminAddPieceButton({
     if (!fileList) return
     setError(null)
     const files = Array.from(fileList)
+    const supported = files.filter(isSupportedImageFile)
+    if (supported.length !== files.length) {
+      setError("Поддерживаются JPEG, PNG, WEBP и HEIC")
+    }
     // Only upload as many as fit in the remaining slots.
     const available = Math.max(0, MAX_UPLOADS - items.length)
-    const toUpload = files.slice(0, available)
+    const toUpload = supported.slice(0, available)
     if (toUpload.length === 0) return
     // Grow the batch total (a second selection while uploading just adds to it).
     setBatch((prev) => ({ done: prev?.done ?? 0, total: (prev?.total ?? 0) + toUpload.length }))
     for (const file of toUpload) {
       const key = `${file.name}-${file.size}-${Math.random().toString(36).slice(2)}`
-      const previewUrl = URL.createObjectURL(file)
+      let uploadFile: File
+      try {
+        uploadFile = await prepareImageForUpload(file)
+      } catch {
+        setError(`Не удалось обработать файл «${file.name}»`)
+        setBatch((prev) => {
+          if (!prev) return null
+          const done = prev.done + 1
+          return done >= prev.total ? null : { ...prev, done }
+        })
+        continue
+      }
+      const previewUrl = URL.createObjectURL(uploadFile)
       const draftItem: UploadItem = {
         key,
         draftId: null,
@@ -635,7 +652,7 @@ export function AdminAddPieceButton({
       }
       setItems((prev) => [...prev, draftItem].slice(-MAX_UPLOADS))
       try {
-        const pathname = await uploadViaServer(file, (pct) => patchItem(key, { progress: pct }))
+        const pathname = await uploadViaServer(uploadFile, (pct) => patchItem(key, { progress: pct }))
         const fd = itemFormData(draftItem)
         fd.set("blobPathname", pathname)
         const draft = await createDraft(fd)
@@ -790,13 +807,13 @@ export function AdminAddPieceButton({
               style={MONO}
             >
               <Upload className="h-6 w-6" />
-              <span style={{ fontSize: 12 }}>выбрать файлы (jpg / png / webp)</span>
+              <span style={{ fontSize: 12 }}>выбрать файлы (jpeg / png / webp / heic)</span>
               <span style={{ fontSize: 10 }} className="text-white/30">
                 {`до ${MAX_UPLOADS} фото — сохраняются как черновики, пока не опубликованы`}
               </span>
               <input
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif"
                 multiple
                 className="sr-only"
                 disabled={busy || loading}
@@ -910,7 +927,7 @@ export function AdminPieceControls({
       <div className="absolute bottom-2 right-2 z-10 flex gap-1">
         <button
           type="button"
-          aria-label={`Редактировать ${piece.title}`}
+          aria-label={`Ред��ктировать ${piece.title}`}
           onClick={(e) => {
             e.stopPropagation()
             setEditing(true)

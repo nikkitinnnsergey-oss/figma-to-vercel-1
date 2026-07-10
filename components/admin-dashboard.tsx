@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { upload } from "@vercel/blob/client"
+import { isSupportedImageFile, prepareImageForUpload } from "@/lib/image-file"
 import { authClient } from "@/lib/auth-client"
 import {
   approveSubmission,
@@ -1129,7 +1130,9 @@ function AddPieceForm({
       formData.delete("file")
       if (file && file.size > 0) {
         if (file.size > 20 * 1024 * 1024) throw new Error("Файл больше 20 МБ")
-        const blob = await upload(`pieces/${file.name}`, file, {
+        if (!isSupportedImageFile(file)) throw new Error("Поддерживаются JPEG, PNG, WEBP и HEIC")
+        const uploadFile = await prepareImageForUpload(file)
+        const blob = await upload(`pieces/${uploadFile.name}`, uploadFile, {
           access: "private",
           handleUploadUrl: "/api/upload",
         })
@@ -1193,12 +1196,12 @@ function AddPieceForm({
           НАЖМИТЕ, ЧТОБЫ ВЫБРАТЬ ФОТО
         </span>
         <span className="text-white/50" style={{ ...MONO, fontSize: 11 }}>
-          JPG, PNG или WEBP · до 20 МБ
+          JPEG, JPG, PNG, WEBP или HEIC · до 20 МБ
         </span>
         <input
           name="file"
           type="file"
-          accept="image/*"
+          accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif"
           className="w-full cursor-pointer text-white/80 file:mr-3 file:cursor-pointer file:border-0 file:bg-lime-400 file:px-4 file:py-2 file:text-black file:transition file:hover:bg-lime-300"
           style={{ ...MONO, fontSize: 12 }}
         />

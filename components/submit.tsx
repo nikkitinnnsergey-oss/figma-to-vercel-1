@@ -8,6 +8,7 @@ import { Upload, Link as LinkIcon, ImagePlus, Video as VideoIcon, CheckCircle2, 
 import { createSubmission } from "@/app/actions/public"
 import { upload } from "@vercel/blob/client"
 import { LOCATIONS, joinPairs, artistCrewPairs } from "@/lib/pieces-data"
+import { isSupportedImageFile, prepareImageForUpload } from "@/lib/image-file"
 import { AdminAddPieceButton, ArtistCrewFields } from "@/components/admin-inline"
 import exifr from "exifr"
 
@@ -34,10 +35,6 @@ type Prepared = PhotoMeta & {
   uploadFile: File // the file actually uploaded (JPEG if converted)
   previewUrl: string // object URL for the thumbnail
   exif: string // EXIF extracted from the original file
-}
-
-function isHeic(file: File) {
-  return /image\/hei[cf]/i.test(file.type) || /\.(heic|heif)$/i.test(file.name)
 }
 
 // A small circular loading icon. Fills up like a ring when a numeric value is
@@ -97,14 +94,7 @@ export function Submit({
   async function prepareFile(file: File): Promise<Prepared> {
     // Read EXIF from the ORIGINAL file first (conversion strips metadata).
     const exif = await extractMeta(file)
-    let uploadFile = file
-    if (isHeic(file)) {
-      // Browsers can't render HEIC, so convert to JPEG for preview + display.
-      const heic2any = (await import("heic2any")).default
-      const converted = (await heic2any({ blob: file, toType: "image/jpeg", quality: 0.92 })) as Blob
-      const newName = file.name.replace(/\.(heic|heif)$/i, ".jpg")
-      uploadFile = new File([converted], newName, { type: "image/jpeg" })
-    }
+    const uploadFile = await prepareImageForUpload(file)
     return {
       ...EMPTY_META,
       key: `${file.name}-${file.size}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -117,7 +107,7 @@ export function Submit({
 
   async function addFiles(incoming: File[]) {
     setError(null)
-    const images = incoming.filter((f) => f.type.startsWith("image/") || isHeic(f))
+    const images = incoming.filter(isSupportedImageFile)
     if (images.length === 0) return
 
     const remaining = MAX_FILES - files.length
@@ -351,11 +341,11 @@ export function Submit({
                     ПЕРЕТАЩИТЕ ФАЙЛЫ
                   </div>
                   <div className="mt-1 text-white/40" style={{ ...MONO, fontSize: 12 }}>
-                    jpg · png · webp · heic · до 20мб · до {MAX_FILES} шт.
+                    jpeg · jpg · png · webp · heic · до 20мб · до {MAX_FILES} шт.
                   </div>
                   <input
                     type="file"
-                    accept="image/*,.heic,.heif"
+                    accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif"
                     multiple
                     className="hidden"
                     onChange={(e) => {
