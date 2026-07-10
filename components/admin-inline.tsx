@@ -330,7 +330,7 @@ function PieceFields({
 }
 
 // ---------- Add pieces (multi-file upload, per-photo metadata) ----------
-const MAX_UPLOADS = 10
+const MAX_UPLOADS = 7
 
 type UploadItem = {
   key: string
@@ -619,6 +619,9 @@ export function AdminAddPieceButton({
     // Only upload as many as fit in the remaining slots.
     const available = Math.max(0, MAX_UPLOADS - items.length)
     const toUpload = supported.slice(0, available)
+    if (supported.length > available) {
+      setError(`Можно загрузить не больше ${MAX_UPLOADS} фото за один раз`)
+    }
     if (toUpload.length === 0) return
     // Grow the batch total (a second selection while uploading just adds to it).
     setBatch((prev) => ({ done: prev?.done ?? 0, total: (prev?.total ?? 0) + toUpload.length }))
@@ -645,7 +648,7 @@ export function AdminAddPieceButton({
         crew: defaultCrew ?? "",
         crew2: "",
         year: "",
-        type: "train",
+        type: "wall",
         location: "",
         status: "uploading",
         progress: 0,
@@ -816,7 +819,7 @@ export function AdminAddPieceButton({
                 accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif"
                 multiple
                 className="sr-only"
-                disabled={busy || loading}
+                disabled={busy || loading || batch !== null || items.length >= MAX_UPLOADS}
                 onChange={(e) => {
                   addFiles(e.target.files)
                   e.target.value = ""

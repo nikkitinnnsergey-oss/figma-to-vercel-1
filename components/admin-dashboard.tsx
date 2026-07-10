@@ -2,8 +2,6 @@
 
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { upload } from "@vercel/blob/client"
-import { isSupportedImageFile, prepareImageForUpload } from "@/lib/image-file"
 import { authClient } from "@/lib/auth-client"
 import {
   approveSubmission,
@@ -12,7 +10,6 @@ import {
   deleteSubmission,
   deleteAllSubmissions,
   updateSubmission,
-  addPiece,
   addVideo,
   deletePiece,
   deleteVideo,
@@ -456,11 +453,19 @@ export function AdminDashboard({
 
         {tab === "add" && (
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
-            <AddPieceForm
-              onDone={() => run(async () => {})}
-              artistOptions={artistNames}
-              crewOptions={crewNames}
-            />
+            <section className="space-y-4">
+              <h2 className="text-xl" style={IMPACT}>
+                ДОБАВИТЬ РАБОТЫ
+              </h2>
+              <p className="text-white/50" style={{ ...MONO, fontSize: 12 }}>
+                Выберите до 7 фотографий. Для каждого фото можно отдельно указать художника, команду, год, тип и локацию.
+              </p>
+              <AdminAddPieceButton
+                label="ВЫБРАТЬ ДО 7 ФОТО"
+                artistOptions={artistNames}
+                crewOptions={crewNames}
+              />
+            </section>
             <AddVideoForm onDone={() => run(async () => {})} />
           </div>
         )}
@@ -1105,122 +1110,6 @@ function TabBtn({ active, onClick, children }: { active: boolean; onClick: () =>
     >
       {children}
     </button>
-  )
-}
-
-function AddPieceForm({
-  onDone,
-  artistOptions,
-  crewOptions,
-}: {
-  onDone: () => void
-  artistOptions: string[]
-  crewOptions: string[]
-}) {
-  const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState<string | null>(null)
-
-  async function action(formData: FormData) {
-    setBusy(true)
-    setMsg(null)
-    try {
-      // Upload the file straight to Blob from the browser (bypasses the
-      // Server Action 1MB body limit), then pass only its pathname along.
-      const file = formData.get("file") as File | null
-      formData.delete("file")
-      if (file && file.size > 0) {
-        if (file.size > 20 * 1024 * 1024) throw new Error("Файл больше 20 МБ")
-        if (!isSupportedImageFile(file)) throw new Error("Поддерживаются JPEG, PNG, WEBP и HEIC")
-        const uploadFile = await prepareImageForUpload(file)
-        const blob = await upload(`pieces/${uploadFile.name}`, uploadFile, {
-          access: "private",
-          handleUploadUrl: "/api/upload",
-        })
-        formData.set("blobPathname", blob.pathname)
-      }
-      await addPiece(formData)
-      setMsg("Работа добавлена")
-      onDone()
-    } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Ошибка")
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <form action={action} className="space-y-3">
-      <h2 className="text-xl" style={IMPACT}>
-        ДОБАВИТЬ РАБОТУ
-      </h2>
-      <div className="block">
-        <span className="tracking-widest text-white/40" style={{ ...MONO, fontSize: 10 }}>
-          ХУДОЖНИКИ И КОМАНДЫ *
-        </span>
-        <div className="mt-1">
-          <ArtistCrewFields
-            artistOptions={artistOptions}
-            crewOptions={crewOptions}
-            inputClassName="border border-white/20 bg-black px-3 py-2 text-white focus:border-lime-400 focus:outline-none"
-            inputStyle={{ ...MONO, fontSize: 13 }}
-            artistListId="add-piece-artists"
-            crewListId="add-piece-crews"
-            renderLists
-          />
-        </div>
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <AdminInput name="year" label="Год" type="number" />
-        <label className="flex flex-col gap-1">
-          <span className="tracking-widest text-white/40" style={{ ...MONO, fontSize: 10 }}>
-            ТИП
-          </span>
-          <select name="type" defaultValue="wall" className="border border-white/20 bg-black px-3 py-2 text-white" style={{ ...MONO, fontSize: 13 }}>
-            <option value="wall">wall</option>
-            <option value="train">train</option>
-            <option value="wholecar">wholecar</option>
-            <option value="throwup">throw-up</option>
-            <option value="tag">tag</option>
-          </select>
-        </label>
-      </div>
-      <AdminInput name="location" label="Локация" list="add-piece-locations" />
-      <datalist id="add-piece-locations">
-        {LOCATIONS.map((loc) => (
-          <option key={loc} value={loc} />
-        ))}
-      </datalist>
-      <AdminInput name="imageUrl" label="Ссылка на изображение (или файл ниже)" />
-      <label className="flex cursor-pointer flex-col gap-3 border border-dashed border-lime-400/70 bg-lime-400/5 p-4 transition hover:border-lime-400 hover:bg-lime-400/10 focus-within:border-lime-400">
-        <span className="text-lime-400" style={{ ...MONO, fontSize: 13, letterSpacing: "0.12em" }}>
-          НАЖМИТЕ, ЧТОБЫ ВЫБРАТЬ ФОТО
-        </span>
-        <span className="text-white/50" style={{ ...MONO, fontSize: 11 }}>
-          JPEG, JPG, PNG, WEBP или HEIC · до 20 МБ
-        </span>
-        <input
-          name="file"
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif"
-          className="w-full cursor-pointer text-white/80 file:mr-3 file:cursor-pointer file:border-0 file:bg-lime-400 file:px-4 file:py-2 file:text-black file:transition file:hover:bg-lime-300"
-          style={{ ...MONO, fontSize: 12 }}
-        />
-      </label>
-      <AdminInput name="note" label="Комментарий" />
-      <button
-        type="submit"
-        disabled={busy}
-        className="w-full bg-lime-400 px-6 py-3 text-black hover:bg-lime-300 disabled:opacity-50"
-        style={{ ...MONO, letterSpacing: "0.15em" }}
-      >
-        {busy ? "..." : "ДОБАВИТЬ"}
-      </button>
-      {msg && (
-        <p className="text-lime-400" style={{ ...MONO, fontSize: 12 }}>
-          {msg}
-        </p>
-      )}
-    </form>
   )
 }
 
