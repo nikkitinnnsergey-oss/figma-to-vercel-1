@@ -30,7 +30,13 @@ function PieceCredit({ piece, withYear }: { piece: Piece; withYear?: boolean }) 
         return (
           <span key={`${p.artist}-${i}`}>
             {i > 0 ? " · " : ""}
-            {p.artist}
+            <Link
+              href={`/gallery?artist=${encodeURIComponent(p.artist)}`}
+              onClick={(e) => e.stopPropagation()}
+              className="hover:text-lime-400 hover:underline"
+            >
+              {p.artist}
+            </Link>
             {crews.length > 0 ? (
               <span className="text-lime-400">
                 {" ("}
