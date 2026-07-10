@@ -230,7 +230,10 @@ export function ArtistCrewFields({
       {renderRow(0)}
       {renderRow(1)}
       <div className={expanded ? "flex flex-col gap-2" : "hidden"}>{rows.slice(2).map((_, idx) => renderRow(idx + 2))}</div>
-      <div className="flex items-center gap-4" style={{ ...MONO, fontSize: 11 }}>
+      <div className="flex flex-wrap items-center gap-4" style={{ ...MONO, fontSize: 11 }}>
+        <span className="text-white/35">
+          УЧАСТНИКОВ: {rows.filter((row) => row.artist.trim()).length}/{MAX_ARTISTS}
+        </span>
         {rows.length > 2 && (
           <button type="button" onClick={() => setExpanded((v) => !v)} className={linkCls}>
             {expanded ? "скрыть" : `показать ещё${extraFilled ? ` (${extraFilled})` : ""}`}

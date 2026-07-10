@@ -247,7 +247,7 @@ function Lightbox({ piece, onClose }: { piece: Piece; onClose: () => void }) {
     >
       <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
         <div className="min-w-0">
-          <div className="truncate text-white/60" style={{ ...MONO, fontSize: 12 }}>
+          <div className="max-w-full whitespace-normal break-words pr-2 text-white/60" style={{ ...MONO, fontSize: 12 }}>
             <PieceCredit piece={piece} />
             {piece.year ? ` · ${piece.year}` : ""}
             {piece.location ? ` · ${piece.location}` : ""}
