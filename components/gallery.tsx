@@ -89,29 +89,35 @@ export function Gallery({
   const [year, setYear] = useState<string>("all")
   const [type, setType] = useState<string>("all")
   const [sort, setSort] = useState<Sort>("year-desc")
+
+  // Shuffle once per page load so the grid looks different every visit.
+  // The shuffled base is memoised without item-dependency changes so filters
+  // and explicit sorts work on top of the same stable random order.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const shuffledItems = useMemo(() => [...items].sort(() => 0.5 - Math.random()), [])
   const [selected, setSelected] = useState<Piece | null>(null)
 
   const artists = useMemo(() => {
     const set = new Set<string>()
-    items.forEach((p) => splitArtists(p.artist).forEach((name) => set.add(name)))
+    shuffledItems.forEach((p) => splitArtists(p.artist).forEach((name) => set.add(name)))
     return ["all", ...Array.from(set)]
-  }, [items])
+  }, [shuffledItems])
   const crews = useMemo(() => {
     const set = new Set<string>()
-    items.forEach((p) => pieceCrews(p).forEach((c) => set.add(c)))
+    shuffledItems.forEach((p) => pieceCrews(p).forEach((c) => set.add(c)))
     return ["all", ...Array.from(set)]
-  }, [items])
+  }, [shuffledItems])
   const years = useMemo(
     () => [
       "all",
       // Отбрасываем работы без года (year === 0), чтобы "0" не попадал в фильтр.
-      ...Array.from(new Set(items.filter((p) => p.year > 0).map((p) => String(p.year)))).sort((a, b) => +b - +a),
+      ...Array.from(new Set(shuffledItems.filter((p) => p.year > 0).map((p) => String(p.year)))).sort((a, b) => +b - +a),
     ],
-    [items],
+    [shuffledItems],
   )
 
   const filtered = useMemo(() => {
-    const out = items.filter(
+    const out = shuffledItems.filter(
       (p) =>
         (artist === "all" || splitArtists(p.artist).includes(artist)) &&
         (crew === "all" || pieceCrews(p).includes(crew)) &&
