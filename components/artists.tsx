@@ -174,7 +174,7 @@ export function Crews({
   return (
     <section id="crews" className="border-b border-lime-400/20 bg-zinc-950">
       <div className="mx-auto max-w-7xl px-6 py-20">
-        <SectionTitle eyebrow="03 / crews" title="Команды" />
+        <SectionTitle eyebrow="03 / crews" title="Команды:" />
         {isAdmin && (
           <div className="mt-6">
             <AdminAddPieceButton crewOptions={crewNames ?? []} artistOptions={artistNames} />
