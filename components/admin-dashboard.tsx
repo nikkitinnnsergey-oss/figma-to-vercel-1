@@ -1188,11 +1188,20 @@ function AddPieceForm({
         ))}
       </datalist>
       <AdminInput name="imageUrl" label="Ссылка на изображение (или файл ниже)" />
-      <label className="flex flex-col gap-1">
-        <span className="tracking-widest text-white/40" style={{ ...MONO, fontSize: 10 }}>
-          ФАЙЛ
+      <label className="flex cursor-pointer flex-col gap-3 border border-dashed border-lime-400/70 bg-lime-400/5 p-4 transition hover:border-lime-400 hover:bg-lime-400/10 focus-within:border-lime-400">
+        <span className="text-lime-400" style={{ ...MONO, fontSize: 13, letterSpacing: "0.12em" }}>
+          НАЖМИТЕ, ЧТОБЫ ВЫБРАТЬ ФОТО
         </span>
-        <input name="file" type="file" accept="image/*" className="text-white/70" style={{ ...MONO, fontSize: 12 }} />
+        <span className="text-white/50" style={{ ...MONO, fontSize: 11 }}>
+          JPG, PNG или WEBP · до 20 МБ
+        </span>
+        <input
+          name="file"
+          type="file"
+          accept="image/*"
+          className="w-full cursor-pointer text-white/80 file:mr-3 file:cursor-pointer file:border-0 file:bg-lime-400 file:px-4 file:py-2 file:text-black file:transition file:hover:bg-lime-300"
+          style={{ ...MONO, fontSize: 12 }}
+        />
       </label>
       <AdminInput name="note" label="Комментарий" />
       <button
