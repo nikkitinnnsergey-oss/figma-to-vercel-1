@@ -91,10 +91,14 @@ export function Gallery({
   const [sort, setSort] = useState<Sort>("year-desc")
 
   // Shuffle once per page load so the grid looks different every visit.
-  // The shuffled base is memoised without item-dependency changes so filters
-  // and explicit sorts work on top of the same stable random order.
+  // Initialised with the original order so SSR and the first client render
+  // produce identical HTML (no hydration mismatch). The shuffle happens in
+  // useEffect which only runs on the client after hydration is complete.
+  const [shuffledItems, setShuffledItems] = useState(items)
+  useEffect(() => {
+    setShuffledItems([...items].sort(() => 0.5 - Math.random()))
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const shuffledItems = useMemo(() => [...items].sort(() => 0.5 - Math.random()), [])
+  }, [])
   const [selected, setSelected] = useState<Piece | null>(null)
 
   const artists = useMemo(() => {
@@ -130,7 +134,7 @@ export function Gallery({
       if (sort === "artist") return a.artist.localeCompare(b.artist)
       return a.crew.localeCompare(b.crew)
     })
-  }, [items, artist, crew, year, type, sort])
+  }, [shuffledItems, artist, crew, year, type, sort])
 
   return (
     <section id="gallery" className="border-b border-lime-400/20 bg-zinc-950">
