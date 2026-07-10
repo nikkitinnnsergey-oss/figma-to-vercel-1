@@ -131,9 +131,9 @@ export function Gallery({
       <div className="mx-auto max-w-7xl px-6 py-20">
         <div className="mb-20 grid grid-cols-2 gap-6 md:grid-cols-4">
           {[
-            { k: "240+", v: "работ в архиве" },
-            { k: "36", v: "художников" },
-            { k: "8", v: "команд" },
+            { k: String(items.length), v: "работ в архиве" },
+            { k: "+100", v: "художников" },
+            { k: "+20", v: "команд" },
             { k: "25", v: "лет хроники" },
           ].map((s) => (
             <div key={s.v} className="border-l-2 border-lime-400 pl-4">
