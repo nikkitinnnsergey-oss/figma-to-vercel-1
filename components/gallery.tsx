@@ -101,23 +101,26 @@ export function Gallery({
   }, [])
   const [selected, setSelected] = useState<Piece | null>(null)
 
+  // Filter options are derived from the *original* items so their order is
+  // identical on the server and client — this prevents hydration mismatches
+  // caused by the shuffle that runs in useEffect after hydration.
   const artists = useMemo(() => {
     const set = new Set<string>()
-    shuffledItems.forEach((p) => splitArtists(p.artist).forEach((name) => set.add(name)))
+    items.forEach((p) => splitArtists(p.artist).forEach((name) => set.add(name)))
     return ["all", ...Array.from(set)]
-  }, [shuffledItems])
+  }, [items])
   const crews = useMemo(() => {
     const set = new Set<string>()
-    shuffledItems.forEach((p) => pieceCrews(p).forEach((c) => set.add(c)))
+    items.forEach((p) => pieceCrews(p).forEach((c) => set.add(c)))
     return ["all", ...Array.from(set)]
-  }, [shuffledItems])
+  }, [items])
   const years = useMemo(
     () => [
       "all",
       // Отбрасываем работы без года (year === 0), чтобы "0" не попадал в фильтр.
-      ...Array.from(new Set(shuffledItems.filter((p) => p.year > 0).map((p) => String(p.year)))).sort((a, b) => +b - +a),
+      ...Array.from(new Set(items.filter((p) => p.year > 0).map((p) => String(p.year)))).sort((a, b) => +b - +a),
     ],
-    [shuffledItems],
+    [items],
   )
 
   const filtered = useMemo(() => {
