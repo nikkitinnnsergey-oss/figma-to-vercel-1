@@ -147,13 +147,16 @@ export function ArtistCrewFields({
 
   function apply(next: { artist: string; crew: string }[]) {
     setRows(next)
-    // Report aligned arrays: keep only rows that have an artist, preserving the paired crew.
+    // Report aligned arrays: keep rows that have an artist OR a crew —
+    // joinPairs хранит «только команду» через placeholder "—".
     const artists: string[] = []
     const crews: string[] = []
     next.forEach((r) => {
-      if (!r.artist.trim()) return
-      artists.push(r.artist.trim())
-      crews.push(r.crew.trim())
+      const a = r.artist.trim()
+      const c = r.crew.trim()
+      if (!a && !c) return
+      artists.push(a)
+      crews.push(c)
     })
     onChange?.(artists, crews)
   }

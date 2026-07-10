@@ -83,20 +83,41 @@ export function pieceCrews(piece: { crew?: string | null; crew2?: string | null 
   return out
 }
 
-// Пары «художник → команды», выровненные по позиции. Строки без художника
-// пропускаются. Поле `crew` — человекочитаемое ("SAR, WPC"), готовое для показа
-// и для инпутов. Отдельные команды доставайте через `crewsInCell(pair.crew)`.
+// Позиционный разбор поля художников: сохраняет "" для placeholder "—",
+// чтобы выравнивание с командами не ломалось. Для агрегаций (списки
+// художников, фильтры) используйте splitArtists — он "—" отбрасывает.
+function splitArtistsAligned(value: string | null | undefined): string[] {
+  if (!value) return []
+  return value.split(",").map((s) => {
+    const t = s.trim()
+    return t === "—" ? "" : t
+  })
+}
+
+// Пары «художник → команды», выровненные по позиции. Строка сохраняется, если
+// заполнен художник ИЛИ команда (художник "—" означает «только команда»).
+// Поле `crew` — человекочитаемое ("SAR, WPC"), готовое для показа и для
+// инпутов. Отдельные команды доставайте через `crewsInCell(pair.crew)`.
 export function artistCrewPairs(
   artist: string | null | undefined,
   crew: string | null | undefined,
 ): { artist: string; crew: string }[] {
-  const artists = splitArtists(artist)
+  const artists = splitArtistsAligned(artist)
   const cells = splitCrewsAligned(crew)
-  return artists.map((name, i) => ({ artist: name, crew: crewsInCell(cells[i]).join(", ") }))
+  const n = Math.max(artists.length, cells.length)
+  const out: { artist: string; crew: string }[] = []
+  for (let i = 0; i < n; i++) {
+    const name = artists[i] ?? ""
+    const crews = crewsInCell(cells[i]).join(", ")
+    if (!name && !crews) continue
+    out.push({ artist: name, crew: crews })
+  }
+  return out
 }
 
 // Собрать выровненные массивы имён/команд в строки для хранения.
-// Пропускает строки без художника, но сохраняет выравнивание команд.
+// Строка сохраняется, если есть художник ИЛИ команда: для «только команды»
+// в поле художника пишется placeholder "—" (агрегации его игнорируют).
 // Несколько команд одного художника нормализуются в "SAR/WPC".
 export function joinPairs(
   artistValues: (string | null | undefined)[],
@@ -106,14 +127,15 @@ export function joinPairs(
   const crewsOut: string[] = []
   const n = Math.max(artistValues.length, crewValues.length)
   for (let i = 0; i < n; i++) {
-    const name = (artistValues[i] ?? "").trim()
-    if (!name || name === "—") continue
-    artistsOut.push(name)
+    const rawName = (artistValues[i] ?? "").trim()
+    const name = rawName === "—" ? "" : rawName
     // Уникализируем команды ячейки и склеиваем через "/".
     const crews: string[] = []
     for (const c of crewsInCell(crewValues[i])) {
       if (!crews.some((x) => x.toLowerCase() === c.toLowerCase())) crews.push(c)
     }
+    if (!name && crews.length === 0) continue
+    artistsOut.push(name || "—")
     crewsOut.push(crews.join("/"))
   }
   return { artist: artistsOut.join(", "), crew: crewsOut.join(", ") }
@@ -176,7 +198,7 @@ export const CREWS_LIST = [
   { name: "DKS" },
 ]
 
-// Станции Горьковского направления (Москва-Курская → Петушки) — подсказки для поля «Локация».
+// Станции Горьковского направления (Москва-Курская → Пету��ки) — подсказки для поля «Локация».
 export const LOCATIONS = [
   "Москва-Курская",
   "Серп и Молот",

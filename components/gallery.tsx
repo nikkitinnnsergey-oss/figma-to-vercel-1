@@ -28,8 +28,9 @@ function PieceCredit({ piece, withYear }: { piece: Piece; withYear?: boolean }) 
         // на страницу галереи, отфильтрованную по этой команде.
         const crews = crewsInCell(p.crew)
         return (
-          <span key={`${p.artist}-${i}`}>
-            {i > 0 ? " · " : ""}
+        <span key={`${p.artist}-${i}`}>
+          {i > 0 ? " · " : ""}
+          {p.artist ? (
             <Link
               href={`/gallery?artist=${encodeURIComponent(p.artist)}`}
               onClick={(e) => e.stopPropagation()}
@@ -37,9 +38,10 @@ function PieceCredit({ piece, withYear }: { piece: Piece; withYear?: boolean }) 
             >
               {p.artist}
             </Link>
-            {crews.length > 0 ? (
+          ) : null}
+          {crews.length > 0 ? (
               <span className="text-lime-400">
-                {" ("}
+                {p.artist ? " (" : ""}
                 {crews.map((c, j) => (
                   <span key={c}>
                     {j > 0 ? ", " : ""}
@@ -52,7 +54,7 @@ function PieceCredit({ piece, withYear }: { piece: Piece; withYear?: boolean }) 
                     </Link>
                   </span>
                 ))}
-                {")"}
+                {p.artist ? ")" : ""}
               </span>
             ) : null}
           </span>
