@@ -260,7 +260,7 @@ export function AdminDashboard({
             {pending.length > 0 && (
               <div className="flex items-center justify-between gap-4 border border-lime-400/30 bg-lime-400/5 px-4 py-3">
                 <span className="text-white/60" style={{ ...MONO, fontSize: 12 }}>
-                  Заявок на модерации: {pending.length}
+                  ��аявок на модерации: {pending.length}
                 </span>
                 <div className="flex gap-2">
                   <button
@@ -455,7 +455,11 @@ export function AdminDashboard({
 
         {tab === "add" && (
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
-            <AddPieceForm onDone={() => run(async () => {})} />
+            <AddPieceForm
+              onDone={() => run(async () => {})}
+              artistOptions={artistNames}
+              crewOptions={crewNames}
+            />
             <AddVideoForm onDone={() => run(async () => {})} />
           </div>
         )}
@@ -1103,7 +1107,15 @@ function TabBtn({ active, onClick, children }: { active: boolean; onClick: () =>
   )
 }
 
-function AddPieceForm({ onDone }: { onDone: () => void }) {
+function AddPieceForm({
+  onDone,
+  artistOptions,
+  crewOptions,
+}: {
+  onDone: () => void
+  artistOptions: string[]
+  crewOptions: string[]
+}) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
 
@@ -1138,17 +1150,19 @@ function AddPieceForm({ onDone }: { onDone: () => void }) {
       <h2 className="text-xl" style={IMPACT}>
         ДОБАВИТЬ РАБОТУ
       </h2>
-      <AdminInput name="title" label="Название" required />
       <div className="block">
         <span className="tracking-widest text-white/40" style={{ ...MONO, fontSize: 10 }}>
           ХУДОЖНИКИ И КОМАНДЫ *
         </span>
         <div className="mt-1">
           <ArtistCrewFields
+            artistOptions={artistOptions}
+            crewOptions={crewOptions}
             inputClassName="border border-white/20 bg-black px-3 py-2 text-white focus:border-lime-400 focus:outline-none"
             inputStyle={{ ...MONO, fontSize: 13 }}
             artistListId="add-piece-artists"
             crewListId="add-piece-crews"
+            renderLists
           />
         </div>
       </div>
@@ -1158,9 +1172,9 @@ function AddPieceForm({ onDone }: { onDone: () => void }) {
           <span className="tracking-widest text-white/40" style={{ ...MONO, fontSize: 10 }}>
             ТИП
           </span>
-          <select name="type" className="border border-white/20 bg-black px-3 py-2 text-white" style={{ ...MONO, fontSize: 13 }}>
-            <option value="train">train</option>
+          <select name="type" defaultValue="wall" className="border border-white/20 bg-black px-3 py-2 text-white" style={{ ...MONO, fontSize: 13 }}>
             <option value="wall">wall</option>
+            <option value="train">train</option>
             <option value="wholecar">wholecar</option>
             <option value="throwup">throw-up</option>
             <option value="tag">tag</option>

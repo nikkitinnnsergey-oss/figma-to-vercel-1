@@ -192,6 +192,15 @@ export function ArtistCrewFields({
         name="crew"
         value={rows[i]?.crew ?? ""}
         onChange={(e) => setAt(i, { crew: e.target.value })}
+        onClick={(e) => {
+          // Chromium supports showPicker() for inputs backed by a datalist.
+          // Keep the native fallback for browsers where it is unavailable.
+          try {
+            e.currentTarget.showPicker?.()
+          } catch {
+            // The normal datalist interaction remains available.
+          }
+        }}
         onBlur={onBlur}
         list={crewListId}
         placeholder={i === 0 ? "КОМАНДА" : `КОМАНДА ${i + 1}`}
