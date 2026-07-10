@@ -296,14 +296,14 @@ function PieceCard({
       className="group relative cursor-pointer overflow-hidden border border-white/10 bg-black transition hover:border-lime-400/60"
     >
       {adminControls}
-      <div className="relative aspect-[4/3] overflow-hidden">
+      <div className="relative overflow-hidden">
         <img
           src={thumb(piece.image, 800)}
           alt={piece.title}
           crossOrigin="anonymous"
           loading="lazy"
           decoding="async"
-          className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+          className="block w-full transition duration-700 group-hover:scale-105"
         />
         {piece.year ? (
           <div

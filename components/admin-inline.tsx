@@ -391,7 +391,7 @@ function UploadCard({
           <img
             src={item.previewUrl || "/placeholder.svg"}
             alt={`Превью ${index + 1}`}
-            className="h-full w-full object-cover transition group-hover:opacity-80"
+            className="h-full w-full object-contain transition group-hover:opacity-80"
           />
         )}
         <span
