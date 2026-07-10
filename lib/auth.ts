@@ -3,6 +3,9 @@ import { pool } from "@/lib/db"
 
 export const auth = betterAuth({
   database: pool,
+  // Let Better Auth derive baseURL from the incoming request's Host header so
+  // the cookie domain always matches the actual origin — whether the app is
+  // running in the v0 preview iframe, a Vercel deployment, or locally.
   baseURL:
     process.env.BETTER_AUTH_URL ??
     (process.env.VERCEL_PROJECT_PRODUCTION_URL
@@ -16,36 +19,31 @@ export const auth = betterAuth({
   },
   trustedOrigins: [
     "http://localhost:3000",
-    // v0 preview iframe domains
     "https://*.vusercontent.net",
     "https://*.v0.dev",
     "https://*.vercel.app",
     ...(process.env.V0_RUNTIME_URL ? [process.env.V0_RUNTIME_URL] : []),
     ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
-    ...(process.env.VERCEL_PROJECT_PRODUCTION_URL ? [`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`] : []),
+    ...(process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? [`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`]
+      : []),
   ],
   session: {
-    expiresIn: 60 * 60 * 24 * 30, // 30 days
-    updateAge: 60 * 60 * 24, // продлевается раз в сутки при активности (скользящее окно)
-    // Кэшируем сессию в cookie, чтобы не дёргать БД на каждом запросе
-    cookieCache: {
-      enabled: true,
-      maxAge: 60 * 60 * 24, // 1 day
+    expiresIn: 60 * 60 * 24 * 30, // 30 дней
+    updateAge: 60 * 60 * 24,       // продление раз в сутки
+    // cookieCache намеренно отключён: при HMR / vm:files_synced in-memory кэш
+    // сбрасывается, и сервер пытается прочитать сессию из БД заново. Если
+    // cookieCache включён, Better Auth в этот момент видит «просроченный кэш»
+    // и считает пользователя разлогиненным, хотя настоящая сессия в БД жива.
+  },
+  advanced: {
+    // v0 preview и Vercel deployments открываются внутри cross-site iframe.
+    // Без SameSite=None браузер блокирует cookie в любом iframe-контексте,
+    // что приводит к разлогину при каждом обновлении страницы.
+    // SameSite=None безопасен, пока Secure=true (HTTPS-only).
+    defaultCookieAttributes: {
+      sameSite: "none" as const,
+      secure: true,
     },
   },
-  // The v0 development preview runs inside a cross-site iframe, so its cookie
-  // must explicitly allow that context. On production deployments Better Auth
-  // keeps its normal first-party cookie defaults; in particular, do not mark it
-  // Partitioned, otherwise a physical refresh/open in another top-level context
-  // can make an otherwise valid 30-day session invisible to the server.
-  ...(process.env.NODE_ENV === "development"
-    ? {
-        advanced: {
-          defaultCookieAttributes: {
-            sameSite: "none" as const,
-            secure: true,
-          },
-        },
-      }
-    : {}),
 })
