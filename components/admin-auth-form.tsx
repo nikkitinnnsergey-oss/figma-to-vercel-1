@@ -36,7 +36,7 @@ export function AdminAuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           return
         }
       } else {
-        const { error } = await authClient.signIn.email({ email, password })
+        const { error } = await authClient.signIn.email({ email, password, rememberMe: true })
         if (error) {
           setError(error.message ?? "Неверный email или пароль")
           setLoading(false)

@@ -33,15 +33,19 @@ export const auth = betterAuth({
       maxAge: 60 * 60 * 24, // 1 day
     },
   },
-  advanced: {
-    // Превью v0 и деплой открываются внутри кросс-доменного iframe.
-    // Браузеры (Chrome CHIPS) сохраняют cookie в стороннем iframe только с
-    // SameSite=None; Secure; Partitioned — иначе session-cookie не пишется и
-    // из админки выбрасывает. Ставим эти атрибуты всегда (HTTPS-контекст).
-    defaultCookieAttributes: {
-      sameSite: "none" as const,
-      secure: true,
-      partitioned: true,
-    },
-  },
+  // The v0 development preview runs inside a cross-site iframe, so its cookie
+  // must explicitly allow that context. On production deployments Better Auth
+  // keeps its normal first-party cookie defaults; in particular, do not mark it
+  // Partitioned, otherwise a physical refresh/open in another top-level context
+  // can make an otherwise valid 30-day session invisible to the server.
+  ...(process.env.NODE_ENV === "development"
+    ? {
+        advanced: {
+          defaultCookieAttributes: {
+            sameSite: "none" as const,
+            secure: true,
+          },
+        },
+      }
+    : {}),
 })
