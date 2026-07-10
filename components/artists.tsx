@@ -221,11 +221,7 @@ export function Crews({
                   {name}
                 </h3>
                 <dl className="mt-6 space-y-1 text-white/60" style={{ ...MONO, fontSize: 12 }}>
-                  <Row k="работ" v={info.count} />
-                  <Row k="райтеров" v={info.artists.size} />
-                  {info.years.length > 0 && (
-                    <Row k="период" v={`${Math.min(...info.years)} — ${Math.max(...info.years)}`} />
-                  )}
+                  <Row k="фотографий" v={info.count} />
                 </dl>
                 <div
                   className="mt-6 flex items-center gap-2 text-lime-400 opacity-0 transition group-hover:opacity-100"
