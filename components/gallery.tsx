@@ -212,7 +212,7 @@ export function Gallery({
           найдено: {filtered.length}
         </div>
 
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 items-start">
           {filtered.map((p) => (
             <PieceCard
               key={p.id}
@@ -281,6 +281,17 @@ function Lightbox({ piece, onClose }: { piece: Piece; onClose: () => void }) {
   )
 }
 
+// Tolerance: ±12% around the target ratio counts as "matching".
+// 4:3 = 1.333…  →  accept [1.17, 1.52]
+// 3:4 = 0.750…  →  accept [0.66, 0.86]
+function classifyRatio(w: number, h: number): "landscape" | "portrait" | "other" {
+  if (h === 0) return "other"
+  const r = w / h
+  if (r >= 1.17 && r <= 1.52) return "landscape"
+  if (r >= 0.66 && r <= 0.86) return "portrait"
+  return "other"
+}
+
 function PieceCard({
   piece,
   onOpen,
@@ -290,20 +301,36 @@ function PieceCard({
   onOpen: () => void
   adminControls?: React.ReactNode
 }) {
+  const [orientation, setOrientation] = useState<"landscape" | "portrait" | "other">("other")
+
+  const handleLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget
+    setOrientation(classifyRatio(img.naturalWidth, img.naturalHeight))
+  }
+
+  // "landscape" (4:3) and "portrait" (3:4) → show at natural ratio, no crop.
+  // "other" (square, panorama, etc.) → crop to 4:3 with object-cover.
+  const isNatural = orientation === "landscape" || orientation === "portrait"
+
   return (
     <article
       onClick={onOpen}
       className="group relative cursor-pointer overflow-hidden border border-white/10 bg-black transition hover:border-lime-400/60"
     >
       {adminControls}
-      <div className="relative overflow-hidden">
+      <div className={`relative overflow-hidden${isNatural ? "" : " aspect-[4/3]"}`}>
         <img
           src={thumb(piece.image, 800)}
           alt={piece.title}
           crossOrigin="anonymous"
           loading="lazy"
           decoding="async"
-          className="block w-full transition duration-700 group-hover:scale-105"
+          onLoad={handleLoad}
+          className={
+            isNatural
+              ? "block w-full transition duration-700 group-hover:scale-105"
+              : "absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105"
+          }
         />
         {piece.year ? (
           <div
