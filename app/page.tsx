@@ -19,7 +19,7 @@ export default async function HomePage() {
   return (
     <div className="min-h-screen bg-black text-white">
       <Header />
-      <Hero />
+      <Hero items={items} />
       <Gallery items={items} isAdmin={!!admin} crewNames={crewNames} artistNames={artistNames} />
       <Artists items={items} artistNames={artistNames} crewNames={crewNames} isAdmin={!!admin} />
       <Submit isAdmin={!!admin} crewNames={crewNames} artistNames={artistNames} />
