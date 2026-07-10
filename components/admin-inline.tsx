@@ -344,6 +344,7 @@ type UploadItem = {
   location: string
   status: "uploading" | "saved" | "error"
   progress: number
+  saveState: "saved" | "saving" | "error"
 }
 
 // A single photo row: preview thumbnail + its own metadata fields.
@@ -442,6 +443,24 @@ function UploadCard({
       )}
 
       <div className="flex flex-1 flex-col gap-2" style={MONO}>
+        <div className="flex items-center justify-between gap-2" style={{ fontSize: 9, letterSpacing: "0.1em" }}>
+          <span className="text-white/30">ДАННЫЕ ФОТО</span>
+          {item.draftId != null && (
+            <span
+              className={
+                item.saveState === "error"
+                  ? "text-red-400"
+                  : item.saveState === "saving"
+                    ? "text-lime-400"
+                    : "text-white/40"
+              }
+              role="status"
+              aria-live="polite"
+            >
+              {item.saveState === "error" ? "ОШИБКА СОХРАНЕНИЯ" : item.saveState === "saving" ? "СОХРАНЕНИЕ..." : "СОХРАНЕНО В АРХИВ"}
+            </span>
+          )}
+        </div>
         {(() => {
           const pairs = artistCrewPairs(item.artist, item.crew)
           return (
@@ -553,6 +572,16 @@ export function AdminAddPieceButton({
   // Synchronous guard against double-submit publishing every draft twice.
   const publishingRef = useRef(false)
   const [error, setError] = useState<string | null>(null)
+  // Keep the latest values outside React's render cycle so blur/close always
+  // persists the final keystroke, even before the next render completes.
+  const itemsRef = useRef<UploadItem[]>([])
+  const saveTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>())
+  const saveQueuesRef = useRef(new Map<string, Promise<void>>())
+  const editVersionsRef = useRef(new Map<string, number>())
+
+  useEffect(() => {
+    itemsRef.current = items
+  }, [items])
 
   // Build a FormData payload from an item's metadata.
   function itemFormData(it: UploadItem) {
@@ -575,21 +604,22 @@ export function AdminAddPieceButton({
     listDrafts()
       .then((drafts) => {
         if (!active) return
-        setItems(
-          drafts.slice(0, MAX_UPLOADS).map((d) => ({
-            key: `draft-${d.id}`,
-            draftId: d.id,
-            previewUrl: d.imageUrl,
-            artist: d.artist,
-            crew: d.crew,
-            crew2: d.crew2,
-            year: d.year,
-            type: d.type,
-            location: d.location,
-            status: "saved" as const,
-            progress: 100,
-          })),
-        )
+        const restored: UploadItem[] = drafts.slice(0, MAX_UPLOADS).map((d) => ({
+          key: `draft-${d.id}`,
+          draftId: d.id,
+          previewUrl: d.imageUrl,
+          artist: d.artist,
+          crew: d.crew,
+          crew2: d.crew2,
+          year: d.year,
+          type: d.type,
+          location: d.location,
+          status: "saved",
+          progress: 100,
+          saveState: "saved",
+        }))
+        itemsRef.current = restored
+        setItems(restored)
       })
       .catch((err) => {
         if (active) setError(err instanceof Error ? err.message : "Не удалось загрузить черновики")
@@ -602,8 +632,83 @@ export function AdminAddPieceButton({
     }
   }, [open])
 
+  // Browsers fire visibilitychange when a tab is closed, backgrounded or the
+  // user navigates away. Start an immediate server flush while the page is
+  // still alive; normal typing is already covered by the debounce above.
+  useEffect(() => {
+    if (!open) return
+    const saveBeforeLeaving = () => {
+      if (document.visibilityState === "hidden") void flushSaves().catch(() => {})
+    }
+    document.addEventListener("visibilitychange", saveBeforeLeaving)
+    return () => document.removeEventListener("visibilitychange", saveBeforeLeaving)
+  }, [open])
+
+  function applyItemPatch(key: string, patch: Partial<UploadItem>) {
+    const next = itemsRef.current.map((it) => (it.key === key ? { ...it, ...patch } : it))
+    itemsRef.current = next
+    setItems(next)
+  }
+
   function patchItem(key: string, patch: Partial<UploadItem>) {
-    setItems((prev) => prev.map((it) => (it.key === key ? { ...it, ...patch } : it)))
+    applyItemPatch(key, patch)
+    const metadataChanged = ["artist", "crew", "crew2", "year", "type", "location"].some((field) => field in patch)
+    if (!metadataChanged) return
+
+    editVersionsRef.current.set(key, (editVersionsRef.current.get(key) ?? 0) + 1)
+    applyItemPatch(key, { saveState: "saving" })
+    scheduleSave(key)
+  }
+
+  function scheduleSave(key: string) {
+    const previous = saveTimersRef.current.get(key)
+    if (previous) clearTimeout(previous)
+    saveTimersRef.current.set(
+      key,
+      setTimeout(() => {
+        saveTimersRef.current.delete(key)
+        void persistItem(key)
+      }, 450),
+    )
+  }
+
+  // Serialize writes per card. A slow response can never overwrite a newer edit,
+  // and the status only changes to "saved" for the latest known version.
+  function persistItem(key: string): Promise<void> {
+    const timer = saveTimersRef.current.get(key)
+    if (timer) clearTimeout(timer)
+    saveTimersRef.current.delete(key)
+
+    const item = itemsRef.current.find((it) => it.key === key)
+    if (!item || item.draftId == null || item.status === "uploading") return Promise.resolve()
+    const version = editVersionsRef.current.get(key) ?? 0
+    const payload = itemFormData(item)
+    applyItemPatch(key, { saveState: "saving" })
+
+    const previous = saveQueuesRef.current.get(key) ?? Promise.resolve()
+    const current = previous
+      .catch(() => {})
+      .then(() => updateDraft(item.draftId as number, payload))
+      .then(() => {
+        if ((editVersionsRef.current.get(key) ?? 0) === version) {
+          applyItemPatch(key, { saveState: "saved" })
+        }
+      })
+      .catch((err) => {
+        applyItemPatch(key, { saveState: "error" })
+        setError(err instanceof Error ? err.message : "Не удалось сохранить данные черновика")
+        throw err
+      })
+      .finally(() => {
+        if (saveQueuesRef.current.get(key) === current) saveQueuesRef.current.delete(key)
+      })
+    saveQueuesRef.current.set(key, current)
+    return current
+  }
+
+  async function flushSaves() {
+    const keys = itemsRef.current.filter((it) => it.draftId != null).map((it) => it.key)
+    await Promise.all(keys.map((key) => persistItem(key)))
   }
 
   // Upload each selected file to Blob and immediately persist it as a draft,
@@ -652,14 +757,17 @@ export function AdminAddPieceButton({
         location: "",
         status: "uploading",
         progress: 0,
+        saveState: "saving",
       }
-      setItems((prev) => [...prev, draftItem].slice(-MAX_UPLOADS))
+      const nextItems = [...itemsRef.current, draftItem].slice(-MAX_UPLOADS)
+      itemsRef.current = nextItems
+      setItems(nextItems)
       try {
         const pathname = await uploadViaServer(uploadFile, (pct) => patchItem(key, { progress: pct }))
         const fd = itemFormData(draftItem)
         fd.set("blobPathname", pathname)
         const draft = await createDraft(fd)
-        patchItem(key, { draftId: draft.id, status: "saved", progress: 100 })
+        applyItemPatch(key, { draftId: draft.id, status: "saved", progress: 100, saveState: "saved" })
       } catch (err) {
         patchItem(key, { status: "error" })
         setError(err instanceof Error ? err.message : "Ошибка загрузки")
@@ -674,18 +782,21 @@ export function AdminAddPieceButton({
     }
   }
 
-  // Persist a single draft's edited metadata (called on blur).
+  // Blur bypasses the debounce and persists the latest value immediately.
   function commitItem(key: string) {
-    const it = items.find((x) => x.key === key)
-    if (!it || it.draftId == null) return
-    updateDraft(it.draftId, itemFormData(it)).catch(() => {
-      /* keep local edits; will retry on next blur / publish */
+    void persistItem(key).catch(() => {
+      // The card shows the error and keeps the local value for a retry.
     })
   }
 
   async function removeItem(key: string) {
-    const it = items.find((x) => x.key === key)
-    setItems((prev) => prev.filter((x) => x.key !== key))
+    const it = itemsRef.current.find((x) => x.key === key)
+    const timer = saveTimersRef.current.get(key)
+    if (timer) clearTimeout(timer)
+    saveTimersRef.current.delete(key)
+    const next = itemsRef.current.filter((x) => x.key !== key)
+    itemsRef.current = next
+    setItems(next)
     if (it?.previewUrl.startsWith("blob:")) URL.revokeObjectURL(it.previewUrl)
     if (it?.draftId != null) {
       try {
@@ -697,18 +808,31 @@ export function AdminAddPieceButton({
   }
 
   async function clearAll() {
-    const drafts = items.filter((it) => it.draftId != null)
-    items.forEach((it) => it.previewUrl.startsWith("blob:") && URL.revokeObjectURL(it.previewUrl))
+    const currentItems = itemsRef.current
+    const drafts = currentItems.filter((it) => it.draftId != null)
+    saveTimersRef.current.forEach(clearTimeout)
+    saveTimersRef.current.clear()
+    currentItems.forEach((it) => it.previewUrl.startsWith("blob:") && URL.revokeObjectURL(it.previewUrl))
+    itemsRef.current = []
     setItems([])
     setBatch(null)
     setError(null)
     await Promise.all(drafts.map((it) => deleteDraft(it.draftId as number).catch(() => {})))
   }
 
-  // Closing keeps drafts on the server; only local preview URLs are released.
-  function closeModal() {
+  // Closing first flushes the final keystroke, then keeps every draft in the
+  // server archive so reopening the modal restores the whole session.
+  async function closeModal() {
     if (busy) return
-    items.forEach((it) => it.previewUrl.startsWith("blob:") && URL.revokeObjectURL(it.previewUrl))
+    try {
+      await flushSaves()
+    } catch {
+      setError("Не удалось сохранить данные. Окно оставлено открытым — попробуйте ещё раз.")
+      return
+    }
+    const currentItems = itemsRef.current
+    currentItems.forEach((it) => it.previewUrl.startsWith("blob:") && URL.revokeObjectURL(it.previewUrl))
+    itemsRef.current = []
     setItems([])
     setBatch(null)
     setError(null)
@@ -717,19 +841,20 @@ export function AdminAddPieceButton({
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (items.length === 0) {
+    const currentItems = itemsRef.current
+    if (currentItems.length === 0) {
       setError("Выберите хотя бы одно фото")
       return
     }
-    if (items.some((it) => it.status === "uploading")) {
+    if (currentItems.some((it) => it.status === "uploading")) {
       setError("Дождитесь окончания загрузки файлов")
       return
     }
-    if (items.some((it) => !it.artist.trim())) {
+    if (currentItems.some((it) => !it.artist.trim())) {
       setError("У каждого фото укажите художника")
       return
     }
-    if (items.some((it) => it.draftId == null)) {
+    if (currentItems.some((it) => it.draftId == null)) {
       setError("Некоторые фото не сохранились — уберите их и попробуйте снова")
       return
     }
@@ -738,12 +863,15 @@ export function AdminAddPieceButton({
     setBusy(true)
     setError(null)
     try {
-      // Persist any pending edits, then publish each draft.
-      for (const it of items) {
+      // Persist the latest keystroke and wait for all queued writes before each
+      // draft is atomically moved into the public gallery.
+      await flushSaves()
+      for (const it of currentItems) {
         await updateDraft(it.draftId as number, itemFormData(it))
         await publishDraft(it.draftId as number)
       }
-      items.forEach((it) => it.previewUrl.startsWith("blob:") && URL.revokeObjectURL(it.previewUrl))
+      currentItems.forEach((it) => it.previewUrl.startsWith("blob:") && URL.revokeObjectURL(it.previewUrl))
+      itemsRef.current = []
       setItems([])
       setOpen(false)
       router.refresh()
