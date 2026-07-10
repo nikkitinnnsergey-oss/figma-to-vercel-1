@@ -139,13 +139,10 @@ export function Crews({
   isAdmin?: boolean
 }) {
   const list = useMemo(() => {
-    const map = new Map<string, { count: number; artists: Set<string>; years: number[] }>()
-    // Сначала добавляем курируемые команды (из БД) с нулевыми счётчиками.
-    const fixed = crewNames && crewNames.length > 0 ? crewNames : FALLBACK_CREWS
-    fixed.forEach((name) => {
-      map.set(name, { count: 0, artists: new Set<string>(), years: [] })
-    })
-    items.forEach((p) => {
+  const map = new Map<string, { count: number; artists: Set<string>; years: number[] }>()
+  // Список формируется исключительно из тегов загруженных фотографий — без
+  // курируемых записей и без заглушек с нулевыми счётчиками.
+  items.forEach((p) => {
       // Собираем художников по каждой команде в рамках работы (связь по позиции).
       const byCrew = new Map<string, string[]>()
       artistCrewPairs(p.artist, p.crew).forEach(({ artist, crew }) => {

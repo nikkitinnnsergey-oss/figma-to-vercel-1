@@ -34,16 +34,14 @@ export async function getGalleryItems(): Promise<Piece[]> {
   }))
 }
 
-// Union of the curated crews table + crews mentioned on published pieces.
+// Only crews actually tagged on published pieces — no curated/hardcoded list.
 export async function getCrewNames(): Promise<string[]> {
-  const [curated, fromPieces, fromPieces2] = await Promise.all([
-    db.select({ name: crews.name }).from(crews),
+  const [fromPieces, fromPieces2] = await Promise.all([
     db.selectDistinct({ name: pieces.crew }).from(pieces),
     db.selectDistinct({ name: pieces.crew2 }).from(pieces),
   ])
   const set = new Set<string>()
-  curated.forEach((c) => c.name && set.add(c.name))
-  // The crew field is comma-joined (aligned with artists) — split each into names.
+  // The crew field is comma-joined (aligned with artists) — split into individual names.
   fromPieces.forEach((p) => splitArtists(p.name).forEach((name) => set.add(name)))
   fromPieces2.forEach((p) => p.name && p.name !== "—" && set.add(p.name))
   return Array.from(set).sort((a, b) => a.localeCompare(b, "ru"))
