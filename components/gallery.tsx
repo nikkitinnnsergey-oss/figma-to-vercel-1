@@ -13,6 +13,8 @@ import {
   artistCrewPairs,
   crewsInCell,
   pieceCrews,
+  pieceHasType,
+  typeLabels,
   type Piece,
 } from "@/lib/pieces-data"
 import { thumb } from "@/lib/img"
@@ -129,7 +131,7 @@ export function Gallery({
         (artist === "all" || splitArtists(p.artist).includes(artist)) &&
         (crew === "all" || pieceCrews(p).includes(crew)) &&
         (year === "all" || String(p.year) === year) &&
-        (type === "all" || p.type === type),
+        (type === "all" || pieceHasType(p.type, type)),
     )
     return out.sort((a, b) => {
       if (sort === "year-desc") return b.year - a.year
@@ -508,7 +510,7 @@ function PieceCard({
           className="absolute right-0 top-0 bg-black/80 px-2 py-1 uppercase tracking-widest text-fuchsia-400"
           style={{ ...MONO, fontSize: 10 }}
         >
-          {piece.type}
+          {typeLabels(piece.type) || piece.type}
         </div>
       </div>
       <div className="p-4">

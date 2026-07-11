@@ -189,6 +189,43 @@ export const TYPES = [
   { id: "tag", label: "TAG" },
 ]
 
+// Тип работы по умолчанию для новых загрузок.
+export const DEFAULT_TYPE = "piece"
+
+// У одной работы может быть НЕСКОЛЬКО типов (например "piece" и "character").
+// Они хранятся в одном текстовом поле `type` строкой через запятую —
+// это обратно совместимо со старыми записями, где тип был один.
+
+// Разобрать поле `type` в массив id-типов.
+export function splitTypes(value: string | null | undefined): string[] {
+  if (!value) return []
+  return value
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0 && s !== "all")
+}
+
+// Собрать массив id-типов в строку для хранения, сохраняя порядок из TYPES
+// и убирая дубликаты.
+export function joinTypes(ids: (string | null | undefined)[]): string {
+  const set = new Set(ids.map((i) => (i ?? "").trim()).filter(Boolean))
+  return TYPES.filter((t) => t.id !== "all" && set.has(t.id))
+    .map((t) => t.id)
+    .join(",")
+}
+
+// Человекочитаемые метки типов работы: "piece,character" → "PIECE, CHARACTER".
+export function typeLabels(value: string | null | undefined): string {
+  return splitTypes(value)
+    .map((id) => TYPES.find((t) => t.id === id)?.label ?? id.toUpperCase())
+    .join(", ")
+}
+
+// Есть ли у работы указанный тип (для фильтрации).
+export function pieceHasType(value: string | null | undefined, id: string): boolean {
+  return splitTypes(value).includes(id)
+}
+
 export const CREWS_LIST = [
   { name: "INTRO" },
   { name: "AGRES" },
@@ -219,7 +256,7 @@ export const LOCATIONS = [
   "Чёрное",
   "Заря",
   "Купавна",
-  "Вишняково (33-й километр)",
+  "Вишняков�� (33-й километр)",
   "Электроугли",
   "Поселок Воровского (43-й километр)",
   "Храпуново",

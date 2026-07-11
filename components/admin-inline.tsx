@@ -4,7 +4,8 @@ import type React from "react"
 import { useState, useTransition, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Plus, Pencil, Trash2, X, Upload } from "lucide-react"
-import { MONO, IMPACT, TYPES, LOCATIONS, MAX_ARTISTS, artistCrewPairs, joinPairs, type Piece } from "@/lib/pieces-data"
+import { MONO, IMPACT, LOCATIONS, MAX_ARTISTS, DEFAULT_TYPE, artistCrewPairs, joinPairs, type Piece } from "@/lib/pieces-data"
+import { TypeMultiSelect } from "@/components/type-select"
 import { ZoomableImage } from "@/components/zoomable-image"
 import { isSupportedImageFile, prepareImageForUpload } from "@/lib/image-file"
 import {
@@ -306,14 +307,8 @@ function PieceFields({
           style={{ fontSize: 13 }}
         />
       </Field>
-      <Field label="Тип">
-        <select name="type" defaultValue={defaults?.type ?? "train"} className={inputCls} style={{ fontSize: 13 }}>
-          {TYPES.filter((t) => t.id !== "all").map((t) => (
-            <option key={t.id} value={t.id} className="bg-black">
-              {t.label}
-            </option>
-          ))}
-        </select>
+      <Field label="Тип (можно выбрать несколько)">
+        <TypeMultiSelect name="type" defaultValue={defaults?.type ?? DEFAULT_TYPE} />
       </Field>
       <div className="sm:col-span-2">
         <Field label="Локация">
@@ -500,20 +495,20 @@ function UploadCard({
           className={smallInput}
           style={{ fontSize: 12 }}
         />
-        <select
-          value={item.type}
-          onChange={(e) => onChange(item.key, { type: e.target.value })}
-          onBlur={() => onCommit(item.key)}
-          disabled={busy}
-          className={smallInput}
-          style={{ fontSize: 12 }}
-        >
-          {TYPES.filter((t) => t.id !== "all").map((t) => (
-            <option key={t.id} value={t.id} className="bg-black">
-              {t.label}
-            </option>
-          ))}
-        </select>
+        <div className="sm:col-span-2">
+          <span className="mb-1 block tracking-widest text-white/40" style={{ ...MONO, fontSize: 10 }}>
+            ТИП (можно выбрать несколько)
+          </span>
+          <TypeMultiSelect
+            size="sm"
+            value={item.type}
+            onChange={(next) => {
+              onChange(item.key, { type: next })
+              onCommit(item.key)
+            }}
+            disabled={busy}
+          />
+        </div>
         <input
           value={item.location}
           onChange={(e) => onChange(item.key, { location: e.target.value })}
