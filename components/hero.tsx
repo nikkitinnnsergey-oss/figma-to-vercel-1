@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback, useRef } from "react"
-import { HERO_IMAGES, MONO, IMPACT, splitTypes, type Piece } from "@/lib/pieces-data"
+import { HERO_IMAGES, MONO, IMPACT, type Piece } from "@/lib/pieces-data"
 import { thumb } from "@/lib/img"
 import { artistCrewPairs } from "@/lib/pieces-data"
 
@@ -12,12 +12,6 @@ import { artistCrewPairs } from "@/lib/pieces-data"
 // Excluded: TAG, THROW-UP — too small to work as atmospheric backgrounds.
 const MAX_SLIDES = 12
 const INTERVAL_MS = 4500
-
-const TRAIN_TYPES = new Set(["freight", "wholecar", "panel"])
-const WALL_TYPES = new Set(["piece"])
-
-// A piece "is" a category if ANY of its (possibly multiple) types match.
-const hasAnyType = (p: Piece, set: Set<string>) => splitTypes(p.type).some((t) => set.has(t))
 
 function shuffle<T>(arr: T[]): T[] {
   return [...arr].sort(() => 0.5 - Math.random())
@@ -34,27 +28,14 @@ function toSlide(p: Piece) {
 }
 
 function buildSlides(items: Piece[]): { src: string; artist: string; year: number }[] {
-  const withImages = items.filter((p) => p.image && !p.image.includes("placeholder"))
-  if (withImages.length === 0) {
+  const selected = items.filter(
+    (p) => p.inSlideshow && p.image && !p.image.includes("placeholder"),
+  )
+  if (selected.length === 0) {
     return HERO_IMAGES.map((src) => ({ src, artist: "", year: 0 }))
   }
 
-  const trains = shuffle(withImages.filter((p) => hasAnyType(p, TRAIN_TYPES)))
-  const walls  = shuffle(withImages.filter((p) => hasAnyType(p, WALL_TYPES)))
-
-  // Fill up to MAX_SLIDES: trains first, then walls, then anything else if still short.
-  const pool: Piece[] = []
-  const used = new Set<string>()
-  const add = (ps: Piece[]) => { for (const p of ps) { if (pool.length >= MAX_SLIDES) break; if (!used.has(p.id)) { used.add(p.id); pool.push(p) } } }
-
-  add(trains)
-  add(walls)
-  // Fallback: add any remaining piece types if the archive is small.
-  if (pool.length < 4) {
-    add(shuffle(withImages.filter((p) => !hasAnyType(p, TRAIN_TYPES) && !hasAnyType(p, WALL_TYPES))))
-  }
-
-  return (pool.length > 0 ? pool : withImages.slice(0, MAX_SLIDES)).map(toSlide)
+  return shuffle(selected).slice(0, MAX_SLIDES).map(toSlide)
 }
 
 export function Hero({ items = [] }: { items?: Piece[] }) {

@@ -14,6 +14,7 @@ import {
   deletePiece,
   deleteVideo,
   updatePiece,
+  setPieceInSlideshow,
   publishDraft,
   deleteDraft,
   restoreArchived,
@@ -88,6 +89,7 @@ type Piece = {
   imageUrl: string
   type: string
   meta?: string | null
+  inSlideshow: boolean
 }
 type Video = { id: number; title: string; author: string; platform: string; url: string }
 type Feedback = {
@@ -482,6 +484,8 @@ export function AdminDashboard({
                 crewNames={crewNames}
                 artistNames={artistNames}
                 onOpen={(p) => setEditTarget({ mode: "piece", data: p })}
+                onToggleSlideshow={(p) => run(() => setPieceInSlideshow(p.id, !p.inSlideshow))}
+                disabled={isPending}
               />
             </div>
             <div>
@@ -679,48 +683,70 @@ export function AdminDashboard({
 function PieceThumb({
   piece,
   onOpen,
+  onToggleSlideshow,
+  disabled,
 }: {
   piece: Piece
   onOpen: (p: Piece) => void
+  onToggleSlideshow: (p: Piece) => void
+  disabled?: boolean
 }) {
   return (
-    <button
-      key={piece.id}
-      type="button"
-      onClick={() => onOpen(piece)}
-      className="group relative block w-full border border-white/10 text-left transition hover:border-lime-400/40"
-      title="Открыть окно редактирования"
-    >
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-zinc-900">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={thumb(piece.imageUrl, 400)}
-          alt={piece.title}
-          crossOrigin="anonymous"
-          loading="lazy"
-          decoding="async"
-          className="h-full w-full object-cover"
-        />
-        <span
-          className="absolute inset-0 flex items-center justify-center bg-black/60 text-lime-400 opacity-0 transition group-hover:opacity-100"
-          style={{ ...MONO, fontSize: 11 }}
-        >
-          ОТКРЫТЬ
-        </span>
-      </div>
-      <div className="p-2" style={{ ...MONO, fontSize: 11 }}>
-        <div className="truncate text-white">
-          {artistCrewPairs(piece.artist, piece.crew).map((pair, i) => (
-            <span key={`${pair.artist}-${i}`}>
-              {i > 0 ? " · " : ""}
-              {pair.artist}
-              {pair.crew ? <span className="text-lime-400">{` (${pair.crew})`}</span> : ""}
+    <article className="group relative block w-full border border-white/10 text-left transition hover:border-lime-400/40">
+      <button
+        type="button"
+        onClick={() => onOpen(piece)}
+        className="block w-full text-left"
+        title="Открыть окно редактирования"
+      >
+        <div className="relative aspect-[4/3] w-full overflow-hidden bg-zinc-900">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={thumb(piece.imageUrl, 400)}
+            alt={piece.title}
+            crossOrigin="anonymous"
+            loading="lazy"
+            decoding="async"
+            className="h-full w-full object-cover"
+          />
+          <span
+            className="absolute inset-0 flex items-center justify-center bg-black/60 text-lime-400 opacity-0 transition group-hover:opacity-100"
+            style={{ ...MONO, fontSize: 11 }}
+          >
+            ОТКРЫТЬ
+          </span>
+          {piece.inSlideshow && (
+            <span className="absolute left-2 top-2 bg-lime-400 px-2 py-1 text-black" style={{ ...MONO, fontSize: 9 }}>
+              В СЛАЙДШОУ
             </span>
-          ))}
-          {piece.year ? ` · ${piece.year}` : ""}
+          )}
         </div>
-      </div>
-    </button>
+        <div className="p-2" style={{ ...MONO, fontSize: 11 }}>
+          <div className="truncate text-white">
+            {artistCrewPairs(piece.artist, piece.crew).map((pair, i) => (
+              <span key={`${pair.artist}-${i}`}>
+                {i > 0 ? " · " : ""}
+                {pair.artist}
+                {pair.crew ? <span className="text-lime-400">{` (${pair.crew})`}</span> : ""}
+              </span>
+            ))}
+            {piece.year ? ` · ${piece.year}` : ""}
+          </div>
+        </div>
+      </button>
+      <label className="flex cursor-pointer items-start gap-2 border-t border-white/10 px-2 py-2 text-white/60 hover:text-white">
+        <input
+          type="checkbox"
+          checked={piece.inSlideshow}
+          disabled={disabled}
+          onChange={() => onToggleSlideshow(piece)}
+          className="mt-0.5 h-4 w-4 accent-lime-400"
+        />
+        <span className="leading-relaxed" style={{ ...MONO, fontSize: 10 }}>
+          ИСПОЛЬЗОВАТЬ В СЛАЙДШОУ НА ГЛАВНОЙ
+        </span>
+      </label>
+    </article>
   )
 }
 
@@ -740,11 +766,15 @@ function ContentPiecesGrid({
   crewNames,
   artistNames,
   onOpen,
+  onToggleSlideshow,
+  disabled,
 }: {
   pieces: Piece[]
   crewNames: string[]
   artistNames: string[]
   onOpen: (p: Piece) => void
+  onToggleSlideshow: (p: Piece) => void
+  disabled?: boolean
 }) {
   const [crew, setCrew] = useState("all")
   const [artist, setArtist] = useState("all")
@@ -798,7 +828,13 @@ function ContentPiecesGrid({
       {filtered.length > 0 ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((p) => (
-            <PieceThumb key={p.id} piece={p} onOpen={onOpen} />
+            <PieceThumb
+              key={p.id}
+              piece={p}
+              onOpen={onOpen}
+              onToggleSlideshow={onToggleSlideshow}
+              disabled={disabled}
+            />
           ))}
         </div>
       ) : (

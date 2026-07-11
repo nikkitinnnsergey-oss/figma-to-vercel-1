@@ -8,6 +8,7 @@ export type Piece = {
   location: string
   type: string
   image: string
+  inSlideshow?: boolean
 }
 
 // Максимальное число художников на одной работе. Используется единообразно

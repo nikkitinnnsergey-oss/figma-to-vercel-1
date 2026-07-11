@@ -31,6 +31,7 @@ export async function getGalleryItems(): Promise<Piece[]> {
     location: p.location ?? "",
     type: p.type,
     image: p.imageUrl,
+    inSlideshow: p.inSlideshow,
   }))
 }
 

@@ -214,6 +214,12 @@ export async function addPiece(formData: FormData) {
   revalidateContent()
 }
 
+export async function setPieceInSlideshow(id: number, inSlideshow: boolean) {
+  await requireAdmin()
+  await db.update(pieces).set({ inSlideshow }).where(eq(pieces.id, id))
+  revalidateContent()
+}
+
 export async function deletePiece(id: number) {
   await requireAdmin()
   const [row] = await db.select().from(pieces).where(eq(pieces.id, id))
