@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useMemo, useState, useEffect } from "react"
+import { useMemo, useState, useEffect, useCallback } from "react"
 import Link from "next/link"
 import { Filter, X } from "lucide-react"
 import {
@@ -212,18 +212,13 @@ export function Gallery({
           найдено: {filtered.length}
         </div>
 
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 items-start">
-          {filtered.map((p) => (
-            <PieceCard
-              key={p.id}
-              piece={p}
-              onOpen={() => setSelected(p)}
-              adminControls={
-                isAdmin ? <AdminPieceControls piece={p} crewOptions={crewNames} artistOptions={artistNames} /> : null
-              }
-            />
-          ))}
-        </div>
+        <GalleryGrid
+          items={filtered}
+          onOpen={setSelected}
+          isAdmin={isAdmin}
+          crewNames={crewNames}
+          artistNames={artistNames}
+        />
         {filtered.length === 0 && (
           <div
             className="mt-10 border border-dashed border-white/20 p-10 text-center text-white/40"
@@ -281,7 +276,11 @@ function Lightbox({ piece, onClose }: { piece: Piece; onClose: () => void }) {
   )
 }
 
-// Tolerance: ±12% around the target ratio counts as "matching".
+// ---------------------------------------------------------------------------
+// Ratio helpers
+// ---------------------------------------------------------------------------
+
+// Tolerance: ±12% around the target ratio.
 // 4:3 = 1.333…  →  accept [1.17, 1.52]
 // 3:4 = 0.750…  →  accept [0.66, 0.86]
 function classifyRatio(w: number, h: number): "landscape" | "portrait" | "other" {
@@ -292,46 +291,178 @@ function classifyRatio(w: number, h: number): "landscape" | "portrait" | "other"
   return "other"
 }
 
+// ---------------------------------------------------------------------------
+// GalleryGrid — groups items into portrait+4×landscape feature blocks,
+// then renders remaining items in a standard 3-column grid.
+// ---------------------------------------------------------------------------
+
+type Orientation = "landscape" | "portrait" | "other" | "unknown"
+
+function GalleryGrid({
+  items,
+  onOpen,
+  isAdmin,
+  crewNames,
+  artistNames,
+}: {
+  items: Piece[]
+  onOpen: (p: Piece) => void
+  isAdmin: boolean
+  crewNames: string[]
+  artistNames: string[]
+}) {
+  // Track natural orientation for each piece id once the img loads.
+  const [orientations, setOrientations] = useState<Map<string, Orientation>>(new Map())
+
+  const setOrientation = useCallback((id: string, o: Orientation) => {
+    setOrientations((prev) => {
+      if (prev.get(id) === o) return prev
+      const next = new Map(prev)
+      next.set(id, o)
+      return next
+    })
+  }, [])
+
+  const adminControls = (p: Piece) =>
+    isAdmin ? <AdminPieceControls piece={p} crewOptions={crewNames} artistOptions={artistNames} /> : null
+
+  // Build blocks once orientations are known.
+  // A "feature block" = 1 portrait (left, row-spanning) + 4 non-portrait.
+  // Items whose orientation is still "unknown" are treated as "other" for layout.
+  const blocks: Array<
+    | { type: "feature"; portrait: Piece; rest: [Piece, Piece, Piece, Piece] }
+    | { type: "plain"; piece: Piece }
+  > = []
+
+  const remaining = [...items]
+  while (remaining.length > 0) {
+    const portraitIdx = remaining.findIndex((p) => (orientations.get(p.id) ?? "unknown") === "portrait")
+    // Only form a feature block if there are ≥4 non-portrait items after/around it.
+    if (portraitIdx !== -1) {
+      const nonPortrait = remaining.filter((_, i) => i !== portraitIdx)
+      if (nonPortrait.length >= 4) {
+        const portrait = remaining[portraitIdx]
+        remaining.splice(portraitIdx, 1)
+        const four = remaining.splice(0, 4) as [Piece, Piece, Piece, Piece]
+        blocks.push({ type: "feature", portrait, rest: four })
+        continue
+      }
+    }
+    // No eligible feature block — emit one plain card.
+    blocks.push({ type: "plain", piece: remaining.shift()! })
+  }
+
+  return (
+    <div className="mt-6 space-y-4">
+      {blocks.map((block, bi) => {
+        if (block.type === "plain") {
+          return (
+            <div key={block.piece.id} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 items-start">
+              <PieceCard
+                piece={block.piece}
+                onOpen={() => onOpen(block.piece)}
+                adminControls={adminControls(block.piece)}
+                onOrientation={setOrientation}
+              />
+            </div>
+          )
+        }
+
+        // Feature block: portrait left (col-span-1 row-span-2) + 2×2 grid right.
+        return (
+          <div
+            key={`feat-${bi}`}
+            className="grid gap-4"
+            style={{ gridTemplateColumns: "1fr 2fr", gridTemplateRows: "auto" }}
+          >
+            {/* Portrait — left, spans full height via align-self stretch */}
+            <div className="row-span-2 self-stretch">
+              <PieceCard
+                piece={block.portrait}
+                onOpen={() => onOpen(block.portrait)}
+                adminControls={adminControls(block.portrait)}
+                onOrientation={setOrientation}
+                forceAspect="3/4"
+              />
+            </div>
+            {/* 2×2 landscape grid on the right */}
+            <div className="grid grid-cols-2 gap-4">
+              {block.rest.map((p) => (
+                <PieceCard
+                  key={p.id}
+                  piece={p}
+                  onOpen={() => onOpen(p)}
+                  adminControls={adminControls(p)}
+                  onOrientation={setOrientation}
+                  forceAspect="4/3"
+                />
+              ))}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// PieceCard
+// ---------------------------------------------------------------------------
+
 function PieceCard({
   piece,
   onOpen,
   adminControls,
+  onOrientation,
+  forceAspect,
 }: {
   piece: Piece
   onOpen: () => void
   adminControls?: React.ReactNode
+  onOrientation?: (id: string, o: Orientation) => void
+  // When set, always use this aspect ratio with object-cover (layout override).
+  forceAspect?: "4/3" | "3/4"
 }) {
-  const [orientation, setOrientation] = useState<"landscape" | "portrait" | "other">("other")
-
   const handleLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
     const img = e.currentTarget
-    setOrientation(classifyRatio(img.naturalWidth, img.naturalHeight))
+    const o = classifyRatio(img.naturalWidth, img.naturalHeight)
+    onOrientation?.(piece.id, o)
   }
 
-  // "landscape" (4:3) and "portrait" (3:4) → show at natural ratio, no crop.
-  // "other" (square, panorama, etc.) → crop to 4:3 with object-cover.
-  const isNatural = orientation === "landscape" || orientation === "portrait"
+  const imgClass = "absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105"
+  const aspectStyle = forceAspect
+    ? { aspectRatio: forceAspect.replace("/", " / ") }
+    : { aspectRatio: "4 / 3" }
 
   return (
     <article
       onClick={onOpen}
-      className="group relative cursor-pointer overflow-hidden border border-white/10 bg-black transition hover:border-lime-400/60"
+      className="group relative flex h-full cursor-pointer flex-col overflow-hidden border border-white/10 bg-black transition hover:border-lime-400/60"
     >
       {adminControls}
-      <div className={`relative overflow-hidden${isNatural ? "" : " aspect-[4/3]"}`}>
-        <img
-          src={thumb(piece.image, 800)}
-          alt={piece.title}
-          crossOrigin="anonymous"
-          loading="lazy"
-          decoding="async"
-          onLoad={handleLoad}
-          className={
-            isNatural
-              ? "block w-full transition duration-700 group-hover:scale-105"
-              : "absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105"
-          }
-        />
+      <div className="relative flex-1 overflow-hidden" style={forceAspect ? aspectStyle : undefined}>
+        {forceAspect ? (
+          <img
+            src={thumb(piece.image, 800)}
+            alt={piece.title}
+            crossOrigin="anonymous"
+            loading="lazy"
+            decoding="async"
+            onLoad={handleLoad}
+            className={imgClass}
+          />
+        ) : (
+          // No forced aspect — render naturally (block w-full), no crop.
+          <img
+            src={thumb(piece.image, 800)}
+            alt={piece.title}
+            crossOrigin="anonymous"
+            loading="lazy"
+            decoding="async"
+            onLoad={handleLoad}
+            className="block w-full transition duration-700 group-hover:scale-105"
+          />
+        )}
         {piece.year ? (
           <div
             className="absolute left-0 top-0 bg-lime-400 px-2 py-1 text-black"
