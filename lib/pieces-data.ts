@@ -183,6 +183,7 @@ export const TYPES = [
   { id: "piece", label: "PIECE" },
   { id: "panel", label: "PANEL" },
   { id: "wholecar", label: "WHOLECAR" },
+  { id: "character", label: "CHARACTER" },
   { id: "throw-up", label: "THROW-UP" },
   { id: "freight", label: "FREIGHT" },
   { id: "tag", label: "TAG" },
