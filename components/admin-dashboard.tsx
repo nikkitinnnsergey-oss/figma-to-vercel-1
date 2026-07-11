@@ -477,6 +477,11 @@ export function AdminDashboard({
                 редактирования со всеми параметрами.
               </p>
 
+              <DuplicatesAlert
+                pieces={pieces}
+                onOpen={(p) => setEditTarget({ mode: "piece", data: p })}
+              />
+
               <section className="space-y-6">
                 <h3 className="text-lime-400" style={{ ...MONO, fontSize: 12, letterSpacing: "0.2em" }}>
                   ПО КОМАНДАМ
@@ -694,7 +699,132 @@ export function AdminDashboard({
   )
 }
 
+// ---------------------------------------------------------------------------
+// Thumbnail card — shared between PieceGroup and DuplicatesAlert
+// ---------------------------------------------------------------------------
+function PieceThumb({
+  piece,
+  onOpen,
+  highlight,
+}: {
+  piece: Piece
+  onOpen: (p: Piece) => void
+  highlight?: boolean
+}) {
+  return (
+    <button
+      key={piece.id}
+      type="button"
+      onClick={() => onOpen(piece)}
+      className={`group relative block w-full text-left border transition ${
+        highlight ? "border-red-500/70 shadow-[0_0_0_1px_rgba(239,68,68,0.4)]" : "border-white/10 hover:border-lime-400/40"
+      }`}
+      title="Открыть окно редактирования"
+    >
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-zinc-900">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={thumb(piece.imageUrl, 400)}
+          alt={piece.title}
+          crossOrigin="anonymous"
+          loading="lazy"
+          decoding="async"
+          className="h-full w-full object-cover"
+        />
+        {highlight && (
+          <span
+            className="absolute left-0 top-0 bg-red-500 px-1.5 py-0.5 text-white"
+            style={{ ...MONO, fontSize: 10 }}
+          >
+            ДУБЛЬ
+          </span>
+        )}
+        <span
+          className="absolute inset-0 flex items-center justify-center bg-black/60 text-lime-400 opacity-0 transition group-hover:opacity-100"
+          style={{ ...MONO, fontSize: 11 }}
+        >
+          ОТКРЫТЬ
+        </span>
+      </div>
+      <div className="p-2" style={{ ...MONO, fontSize: 11 }}>
+        <div className="truncate text-white">
+          {artistCrewPairs(piece.artist, piece.crew).map((pair, i) => (
+            <span key={`${pair.artist}-${i}`}>
+              {i > 0 ? " · " : ""}
+              {pair.artist}
+              {pair.crew ? <span className="text-lime-400">{` (${pair.crew})`}</span> : ""}
+            </span>
+          ))}
+          {piece.year ? ` · ${piece.year}` : ""}
+        </div>
+      </div>
+    </button>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Duplicate detector — groups pieces that share the same image filename
+// ---------------------------------------------------------------------------
+function DuplicatesAlert({
+  pieces,
+  onOpen,
+}: {
+  pieces: Piece[]
+  onOpen: (p: Piece) => void
+}) {
+  // Extract filename from URL to detect same-file uploads
+  const getFilename = (url: string) => {
+    try {
+      const path = new URL(url).pathname
+      return path.split("/").pop() ?? url
+    } catch {
+      return url
+    }
+  }
+
+  const groups = new Map<string, Piece[]>()
+  for (const p of pieces) {
+    const key = getFilename(p.imageUrl)
+    const existing = groups.get(key)
+    if (existing) existing.push(p)
+    else groups.set(key, [p])
+  }
+
+  const duplicateGroups = Array.from(groups.values()).filter((g) => g.length > 1)
+
+  if (duplicateGroups.length === 0) return null
+
+  return (
+    <div className="rounded border border-red-500/50 bg-red-950/20 p-4">
+      <div className="mb-3 flex items-center gap-2">
+        <span className="text-red-400" style={{ ...IMPACT, fontSize: 16 }}>
+          ОБНАРУЖЕНЫ ДУБЛИКАТЫ
+        </span>
+        <span className="text-red-400/60" style={{ ...MONO, fontSize: 12 }}>
+          ({duplicateGroups.reduce((s, g) => s + g.length, 0)} фото в {duplicateGroups.length} группах)
+        </span>
+      </div>
+      <div className="space-y-4">
+        {duplicateGroups.map((group, gi) => (
+          <div key={gi}>
+            <p className="mb-2 text-white/40" style={{ ...MONO, fontSize: 10, letterSpacing: "0.1em" }}>
+              ГРУППА {gi + 1} · {getFilename(group[0].imageUrl)}
+            </p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              {group.map((p) => (
+                <PieceThumb key={p.id} piece={p} onOpen={onOpen} highlight />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
 // A group of pieces (one crew or one artist) as a labeled thumbnail grid.
+// ---------------------------------------------------------------------------
 function PieceGroup({
   name,
   pieces,
@@ -714,45 +844,9 @@ function PieceGroup({
           ({pieces.length})
         </span>
       </div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
         {pieces.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            onClick={() => onOpen(p)}
-            className="group relative block w-full border border-white/10 text-left"
-            title="Открыть окно редактирования"
-          >
-            <div className="relative aspect-square w-full overflow-hidden bg-zinc-900">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={thumb(p.imageUrl, 400)}
-                alt={p.title}
-                crossOrigin="anonymous"
-                loading="lazy"
-                decoding="async"
-                className="h-full w-full object-cover"
-              />
-              <span
-                className="absolute inset-0 flex items-center justify-center bg-black/60 text-lime-400 opacity-0 transition group-hover:opacity-100"
-                style={{ ...MONO, fontSize: 11 }}
-              >
-                ОТКРЫТЬ
-              </span>
-            </div>
-            <div className="p-2" style={{ ...MONO, fontSize: 11 }}>
-              <div className="truncate text-white">
-                {artistCrewPairs(p.artist, p.crew).map((pair, i) => (
-                  <span key={`${pair.artist}-${i}`}>
-                    {i > 0 ? " · " : ""}
-                    {pair.artist}
-                    {pair.crew ? <span className="text-lime-400">{` (${pair.crew})`}</span> : ""}
-                  </span>
-                ))}
-                {p.year ? ` · ${p.year}` : ""}
-              </div>
-            </div>
-          </button>
+          <PieceThumb key={p.id} piece={p} onOpen={onOpen} />
         ))}
       </div>
     </div>
