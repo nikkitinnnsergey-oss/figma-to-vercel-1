@@ -89,6 +89,7 @@ type Piece = {
   type: string
   meta?: string | null
   inSlideshow: boolean
+  createdAt: Date | string
 }
 type Video = { id: number; title: string; author: string; platform: string; url: string }
 type Feedback = {
@@ -685,7 +686,13 @@ function PieceThumb({
   onOpen: (p: Piece) => void
 }) {
   return (
-    <article className="group relative block w-full border border-white/10 text-left transition hover:border-lime-400/40">
+    <article
+      className={`group relative block w-full border text-left transition ${
+        piece.inSlideshow
+          ? "border-lime-400 shadow-[0_0_0_1px_rgba(163,230,53,0.35)]"
+          : "border-white/10 hover:border-lime-400/40"
+      }`}
+    >
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-zinc-900">
         <button
           type="button"
@@ -708,6 +715,11 @@ function PieceThumb({
           >
             ОТКРЫТЬ
           </span>
+          {piece.inSlideshow && (
+            <span className="absolute left-2 top-2 bg-lime-400 px-2 py-1 text-black" style={{ ...MONO, fontSize: 9 }}>
+              В СЛАЙДШОУ
+            </span>
+          )}
         </button>
       </div>
       <button
@@ -779,6 +791,27 @@ function ContentPiecesGrid({
     return matchesCrew && matchesArtist && matchesYear && matchesType
   })
 
+  const dateGroups = Array.from(
+    filtered.reduce((groups, piece) => {
+      const date = new Date(piece.createdAt)
+      const key = Number.isNaN(date.getTime()) ? "unknown" : date.toISOString().slice(0, 10)
+      const current = groups.get(key) ?? []
+      current.push(piece)
+      groups.set(key, current)
+      return groups
+    }, new Map<string, Piece[]>()),
+  ).sort(([a], [b]) => b.localeCompare(a))
+
+  const formatUploadDate = (key: string) => {
+    if (key === "unknown") return "ДАТА ЗАГРУЗКИ НЕИЗВЕСТНА"
+    return new Intl.DateTimeFormat("ru-RU", {
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(`${key}T00:00:00Z`)).toUpperCase()
+  }
+
   const selectClass =
     "w-full border border-white/20 bg-black px-3 py-2 text-white focus:border-lime-400 focus:outline-none"
 
@@ -803,9 +836,21 @@ function ContentPiecesGrid({
       </div>
 
       {filtered.length > 0 ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((p) => (
-            <PieceThumb key={p.id} piece={p} onOpen={onOpen} />
+        <div className="flex flex-col gap-8">
+          {dateGroups.map(([dateKey, group]) => (
+            <section key={dateKey} className="flex flex-col gap-3">
+              <div className="flex items-end justify-between gap-4 border-b border-white/15 pb-2" style={MONO}>
+                <h3 className="text-sm tracking-widest text-white">{formatUploadDate(dateKey)}</h3>
+                <span className="text-white/40" style={{ fontSize: 10 }}>
+                  {group.length} ФОТО
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {group.map((piece) => (
+                  <PieceThumb key={piece.id} piece={piece} onOpen={onOpen} />
+                ))}
+              </div>
+            </section>
           ))}
         </div>
       ) : (
