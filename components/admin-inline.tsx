@@ -4,7 +4,7 @@ import type React from "react"
 import { useState, useTransition, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Plus, Pencil, Trash2, X, Upload } from "lucide-react"
-import { MONO, IMPACT, LOCATIONS, MAX_ARTISTS, DEFAULT_TYPE, artistCrewPairs, joinPairs, type Piece } from "@/lib/pieces-data"
+import { MONO, IMPACT, LOCATIONS, MAX_ARTISTS, DEFAULT_TYPE, artistCrewPairs, joinPairs, isAtmosphere, type Piece } from "@/lib/pieces-data"
 import { TypeMultiSelect } from "@/components/type-select"
 import { ZoomableImage } from "@/components/zoomable-image"
 import { isSupportedImageFile, prepareImageForUpload } from "@/lib/image-file"
@@ -852,8 +852,8 @@ export function AdminAddPieceButton({
       setError("Дождитесь окончания загрузки файлов")
       return
     }
-    if (currentItems.some((it) => !it.artist.trim())) {
-      setError("У каждого фото укажите художника")
+    if (currentItems.some((it) => !it.artist.trim() && !isAtmosphere(it.type))) {
+      setError("Укажите художника или выберите тег ATMOSPHERE")
       return
     }
     if (currentItems.some((it) => it.draftId == null)) {

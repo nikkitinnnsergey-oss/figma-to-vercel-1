@@ -12,7 +12,7 @@ import {
   purgeArchivedRow,
   ARCHIVE_RETENTION_DAYS,
 } from "@/lib/archive"
-import { joinPairs, artistCrewPairs, DEFAULT_TYPE } from "@/lib/pieces-data"
+import { joinPairs, artistCrewPairs, DEFAULT_TYPE, isAtmosphere } from "@/lib/pieces-data"
 
 // Collect the paired "artist"/"crew" inputs from a form into aligned,
 // comma-separated strings so художник и его команда связаны по позиции.
@@ -184,11 +184,11 @@ export async function updateSubmission(id: number, formData: FormData) {
 export async function addPiece(formData: FormData) {
   await requireAdmin()
   const { artist, crew } = pairFromForm(formData)
-  if (!artist) throw new Error("Художник обязателен")
+  const type = (formData.get("type") as string) || DEFAULT_TYPE
+  if (!artist && !isAtmosphere(type)) throw new Error("Укажите художника или выберите ATMOSPHERE")
 
-  // Title is no longer entered by hand — derive it from the artist name so the
-  // gallery card always has a heading.
-  const title = ((formData.get("title") as string)?.trim() || artist)
+  // Title is no longer entered by hand — derive it from the artist name.
+  const title = ((formData.get("title") as string)?.trim() || artist || "ATMOSPHERE")
 
   // File is uploaded from the browser directly to Blob (client upload); we
   // only receive its pathname here, keeping the payload small.
@@ -206,7 +206,7 @@ export async function addPiece(formData: FormData) {
     crew: crew || null,
     crew2: null,
     year: yearRaw ? Number.parseInt(yearRaw, 10) : null,
-    type: (formData.get("type") as string) || DEFAULT_TYPE,
+    type,
     location: (formData.get("location") as string)?.trim() || null,
     imageUrl,
     note: (formData.get("note") as string)?.trim() || null,
@@ -235,7 +235,8 @@ export async function deletePiece(id: number) {
 export async function updatePiece(id: number, formData: FormData) {
   await requireAdmin()
   const { artist, crew } = pairFromForm(formData)
-  if (!artist) throw new Error("Художник обязателен")
+  const type = (formData.get("type") as string) || DEFAULT_TYPE
+  if (!artist && !isAtmosphere(type)) throw new Error("Укажите художника или выберите ATMOSPHERE")
 
   const yearRaw = (formData.get("year") as string)?.trim()
   await db
@@ -245,7 +246,7 @@ export async function updatePiece(id: number, formData: FormData) {
       crew: crew || null,
       crew2: null,
       year: yearRaw ? Number.parseInt(yearRaw, 10) : null,
-      type: (formData.get("type") as string) || DEFAULT_TYPE,
+      type,
       location: (formData.get("location") as string)?.trim() || null,
     })
     .where(eq(pieces.id, id))
@@ -346,8 +347,8 @@ export async function publishDraft(id: number) {
   await requireAdmin()
   const [row] = await db.select().from(pieceDrafts).where(eq(pieceDrafts.id, id))
   if (!row) throw new Error("Черновик не найден")
-  const artist = row.artist?.trim()
-  if (!artist) throw new Error("У черновика не указан художник")
+  const artist = row.artist?.trim() ?? ""
+  if (!artist && !isAtmosphere(row.type)) throw new Error("Укажите художника или выберите ATMOSPHERE")
 
   // Atomically claim the draft first: only the request that actually deletes
   // the row goes on to insert the piece. A concurrent double-publish of the
@@ -356,7 +357,7 @@ export async function publishDraft(id: number) {
   if (claimed.length === 0) return
 
   await db.insert(pieces).values({
-    title: artist,
+    title: artist || "ATMOSPHERE",
     artist,
     crew: row.crew?.trim() || null,
     crew2: row.crew2?.trim() || null,

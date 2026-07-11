@@ -19,7 +19,7 @@ import {
   restoreArchived,
   deleteArchivedPermanently,
 } from "@/app/actions/admin"
-import { LOCATIONS, DEFAULT_TYPE, splitArtists, artistCrewPairs, joinPairs, pieceCrews, typeLabels } from "@/lib/pieces-data"
+import { LOCATIONS, DEFAULT_TYPE, splitArtists, artistCrewPairs, joinPairs, pieceCrews, typeLabels, isAtmosphere } from "@/lib/pieces-data"
 import { TypeMultiSelect } from "@/components/type-select"
 import { markFeedbackRead, deleteFeedback } from "@/app/actions/feedback"
 import { AdminAddPieceButton, ArtistCrewFields } from "@/components/admin-inline"
@@ -400,19 +400,19 @@ export function AdminDashboard({
                         <div className="mt-1 text-white/50" style={{ fontSize: 11 }}>
                           {info || "нет данных"}
                         </div>
-                        {!d.artist && (
+                        {!d.artist && !isAtmosphere(d.type) && (
                           <p className="mt-1 text-yellow-400/80" style={{ fontSize: 10 }}>
-                            укажите художника, чтобы опубликовать
+                            укажите художника или выберите ATMOSPHERE
                           </p>
                         )}
                       </div>
                       <div className="flex gap-2">
                         <button
-                          disabled={isPending || !d.artist}
+                          disabled={isPending || (!d.artist && !isAtmosphere(d.type))}
                           onClick={() => run(() => publishDraft(d.id))}
                           className="flex-1 bg-lime-400 px-3 py-2 text-black hover:bg-lime-300 disabled:cursor-not-allowed disabled:opacity-40"
                           style={{ fontSize: 11 }}
-                          title={d.artist ? "Опубликовать" : "Сначала укажите художника в окне загрузки"}
+                          title={d.artist || isAtmosphere(d.type) ? "Опубликовать" : "Укажите художника или выберите ATMOSPHERE"}
                         >
                           ОПУБЛИКОВАТЬ
                         </button>

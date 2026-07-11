@@ -7,7 +7,7 @@ import { SectionTitle } from "./gallery"
 import { Upload, Link as LinkIcon, ImagePlus, Video as VideoIcon, CheckCircle2, X, Pencil } from "lucide-react"
 import { createSubmission } from "@/app/actions/public"
 import { upload } from "@vercel/blob/client"
-import { LOCATIONS, DEFAULT_TYPE, joinPairs, artistCrewPairs } from "@/lib/pieces-data"
+import { LOCATIONS, DEFAULT_TYPE, joinPairs, artistCrewPairs, isAtmosphere } from "@/lib/pieces-data"
 import { TypeMultiSelect } from "@/components/type-select"
 import { isSupportedImageFile, prepareImageForUpload } from "@/lib/image-file"
 import { AdminAddPieceButton, ArtistCrewFields } from "@/components/admin-inline"
@@ -205,11 +205,11 @@ export function Submit({
 
       if (mode === "photo") {
         if (files.length === 0) throw new Error("Загрузите изображение")
-        // У каждого фото должен быть указан хотя бы художник.
-        const missing = files.find((f) => !f.artist.trim())
+        // Для обычной работы нужен художник; у ATMOSPHERE он необязателен.
+        const missing = files.find((f) => !f.artist.trim() && !isAtmosphere(f.type))
         if (missing) {
           setEditingKey(missing.key)
-          throw new Error("У каждого фото укажите художника — нажмите на превью, чтобы заполнить данные")
+          throw new Error("Укажите художника или выберите тег ATMOSPHERE — нажмите на превью, чтобы заполнить данные")
         }
         // Upload each prepared file and create one submission per photo,
         // используя его собственные метаданные.

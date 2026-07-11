@@ -184,6 +184,7 @@ export const TYPES = [
   { id: "panel", label: "PANEL" },
   { id: "wholecar", label: "WHOLECAR" },
   { id: "character", label: "CHARACTER" },
+  { id: "atmosphere", label: "ATMOSPHERE" },
   { id: "throw-up", label: "THROW-UP" },
   { id: "freight", label: "FREIGHT" },
   { id: "tag", label: "TAG" },
@@ -224,6 +225,11 @@ export function typeLabels(value: string | null | undefined): string {
 // Есть ли у работы указанный тип (для фильтрации).
 export function pieceHasType(value: string | null | undefined, id: string): boolean {
   return splitTypes(value).includes(id)
+}
+
+// Для атмосферных фотографий художник и команда могут быть не указаны.
+export function isAtmosphere(value: string | null | undefined): boolean {
+  return pieceHasType(value, "atmosphere")
 }
 
 export const CREWS_LIST = [
