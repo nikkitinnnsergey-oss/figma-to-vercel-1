@@ -570,6 +570,7 @@ export function AdminAddPieceButton({
   // Tracks the current upload batch so we can show "залито X из N" while files
   // are still going up. Cleared once every file in the batch finishes.
   const [batch, setBatch] = useState<{ done: number; total: number } | null>(null)
+  const [dragActive, setDragActive] = useState(false)
   // Synchronous guard against double-submit publishing every draft twice.
   const publishingRef = useRef(false)
   const [error, setError] = useState<string | null>(null)
@@ -726,7 +727,7 @@ export function AdminAddPieceButton({
     const available = Math.max(0, MAX_UPLOADS - items.length)
     const toUpload = supported.slice(0, available)
     if (supported.length > available) {
-      setError(`Можно загрузить не больше ${MAX_UPLOADS} фото за один раз`)
+      setError(`Можно загрузит�� не больше ${MAX_UPLOADS} фото за один раз`)
     }
     if (toUpload.length === 0) return
     // Grow the batch total (a second selection while uploading just adds to it).
@@ -934,12 +935,36 @@ export function AdminAddPieceButton({
           </datalist>
 
           <form onSubmit={onSubmit} className="space-y-4">
+            {(() => {
+              const dropDisabled = busy || loading || batch !== null || items.length >= MAX_UPLOADS
+              return (
             <label
-              className="flex cursor-pointer flex-col items-center gap-2 border border-dashed border-white/30 p-5 text-white/60 transition hover:border-lime-400 hover:text-lime-400"
+              onDragOver={(e) => {
+                if (dropDisabled) return
+                e.preventDefault()
+                setDragActive(true)
+              }}
+              onDragLeave={(e) => {
+                e.preventDefault()
+                setDragActive(false)
+              }}
+              onDrop={(e) => {
+                e.preventDefault()
+                setDragActive(false)
+                if (dropDisabled) return
+                addFiles(e.dataTransfer.files)
+              }}
+              className={`flex cursor-pointer flex-col items-center gap-2 border border-dashed p-5 transition ${
+                dragActive
+                  ? "border-lime-400 bg-lime-400/10 text-lime-400"
+                  : "border-white/30 text-white/60 hover:border-lime-400 hover:text-lime-400"
+              }`}
               style={MONO}
             >
               <Upload className="h-6 w-6" />
-              <span style={{ fontSize: 12 }}>выбрать файлы (jpeg / png / webp / heic)</span>
+              <span style={{ fontSize: 12 }}>
+                {dragActive ? "отпустите файлы здесь" : "выбрать файлы или перетащить сюда (jpeg / png / webp / heic)"}
+              </span>
               <span style={{ fontSize: 10 }} className="text-white/30">
                 {`до ${MAX_UPLOADS} фото — сохраняются как черновики, пока не опубликованы`}
               </span>
@@ -948,13 +973,15 @@ export function AdminAddPieceButton({
                 accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif"
                 multiple
                 className="sr-only"
-                disabled={busy || loading || batch !== null || items.length >= MAX_UPLOADS}
+                disabled={dropDisabled}
                 onChange={(e) => {
                   addFiles(e.target.files)
                   e.target.value = ""
                 }}
               />
             </label>
+              )
+            })()}
 
             {loading && (
               <p className="text-white/40" style={{ ...MONO, fontSize: 11 }}>
