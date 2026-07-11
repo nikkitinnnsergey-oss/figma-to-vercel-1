@@ -262,6 +262,7 @@ export async function updatePiece(id: number, formData: FormData) {
       year: yearRaw ? Number.parseInt(yearRaw, 10) : null,
       type,
       location: (formData.get("location") as string)?.trim() || null,
+      inSlideshow: formData.get("inSlideshow") === "true",
     })
     .where(eq(pieces.id, id))
   revalidateContent()
