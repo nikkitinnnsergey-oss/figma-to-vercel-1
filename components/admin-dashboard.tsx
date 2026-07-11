@@ -679,20 +679,16 @@ export function AdminDashboard({
 function PieceThumb({
   piece,
   onOpen,
-  highlight,
 }: {
   piece: Piece
   onOpen: (p: Piece) => void
-  highlight?: boolean
 }) {
   return (
     <button
       key={piece.id}
       type="button"
       onClick={() => onOpen(piece)}
-      className={`group relative block w-full text-left border transition ${
-        highlight ? "border-red-500/70 shadow-[0_0_0_1px_rgba(239,68,68,0.4)]" : "border-white/10 hover:border-lime-400/40"
-      }`}
+      className="group relative block w-full border border-white/10 text-left transition hover:border-lime-400/40"
       title="Открыть окно редактирования"
     >
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-zinc-900">
@@ -705,14 +701,6 @@ function PieceThumb({
           decoding="async"
           className="h-full w-full object-cover"
         />
-        {highlight && (
-          <span
-            className="absolute left-0 top-0 bg-red-500 px-1.5 py-0.5 text-white"
-            style={{ ...MONO, fontSize: 10 }}
-          >
-            ДУБЛЬ
-          </span>
-        )}
         <span
           className="absolute inset-0 flex items-center justify-center bg-black/60 text-lime-400 opacity-0 transition group-hover:opacity-100"
           style={{ ...MONO, fontSize: 11 }}
@@ -810,7 +798,7 @@ function ContentPiecesGrid({
       {filtered.length > 0 ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((p) => (
-            <PieceThumb key={p.id} piece={p} onOpen={onOpen} highlight={duplicateIds.has(p.id)} />
+            <PieceThumb key={p.id} piece={p} onOpen={onOpen} />
           ))}
         </div>
       ) : (
