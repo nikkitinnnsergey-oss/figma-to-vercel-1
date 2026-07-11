@@ -473,42 +473,16 @@ export function AdminDashboard({
                 РАБОТЫ ({pieces.length})
               </h2>
               <p className="text-white/40" style={{ ...MONO, fontSize: 12 }}>
-                Работы сгруппированы по командам и по художникам. Нажмите на любое фото, чтоб�� открыть окно
-                редактирования со всеми параметрами.
+                Каждая работа отображается один раз. Используйте фильтры, чтобы отобрать работы по команде,
+                художнику, году или типу. Дубликаты отмечены красной рамкой.
               </p>
 
-              <DuplicatesAlert
+              <ContentPiecesGrid
                 pieces={pieces}
+                crewNames={crewNames}
+                artistNames={artistNames}
                 onOpen={(p) => setEditTarget({ mode: "piece", data: p })}
               />
-
-              <section className="space-y-6">
-                <h3 className="text-lime-400" style={{ ...MONO, fontSize: 12, letterSpacing: "0.2em" }}>
-                  ПО КОМАНДАМ
-                </h3>
-                {groupPieces(pieces, "crew", "БЕЗ КОМАНДЫ").map(([name, list]) => (
-                  <PieceGroup
-                    key={`crew-${name}`}
-                    name={name}
-                    pieces={list}
-                    onOpen={(p) => setEditTarget({ mode: "piece", data: p })}
-                  />
-                ))}
-              </section>
-
-              <section className="space-y-6">
-                <h3 className="text-lime-400" style={{ ...MONO, fontSize: 12, letterSpacing: "0.2em" }}>
-                  ПО ХУДОЖНИКАМ
-                </h3>
-                {groupPieces(pieces, "artist", "БЕЗ ХУДОЖНИКА").map(([name, list]) => (
-                  <PieceGroup
-                    key={`artist-${name}`}
-                    name={name}
-                    pieces={list}
-                    onOpen={(p) => setEditTarget({ mode: "piece", data: p })}
-                  />
-                ))}
-              </section>
             </div>
             <div>
               <h2 className="mb-4 text-xl" style={IMPACT}>
@@ -762,94 +736,119 @@ function PieceThumb({
   )
 }
 
-// ---------------------------------------------------------------------------
-// Duplicate detector — groups pieces that share the same image filename
-// ---------------------------------------------------------------------------
-function DuplicatesAlert({
+// Normalize a Blob filename so repeated uploads of the same source filename
+// are grouped even when Vercel Blob appends a random suffix.
+function duplicateKey(url: string) {
+  try {
+    const filename = decodeURIComponent(new URL(url).pathname.split("/").pop() ?? url).toLowerCase()
+    return filename.replace(/-[a-z0-9]{8,}(?=\.[^.]+$)/i, "")
+  } catch {
+    return url.toLowerCase().split("?")[0]
+  }
+}
+
+function ContentPiecesGrid({
   pieces,
+  crewNames,
+  artistNames,
   onOpen,
 }: {
   pieces: Piece[]
+  crewNames: string[]
+  artistNames: string[]
   onOpen: (p: Piece) => void
 }) {
-  // Extract filename from URL to detect same-file uploads
-  const getFilename = (url: string) => {
-    try {
-      const path = new URL(url).pathname
-      return path.split("/").pop() ?? url
-    } catch {
-      return url
-    }
-  }
+  const [crew, setCrew] = useState("all")
+  const [artist, setArtist] = useState("all")
+  const [year, setYear] = useState("all")
+  const [pieceType, setPieceType] = useState("all")
 
-  const groups = new Map<string, Piece[]>()
-  for (const p of pieces) {
-    const key = getFilename(p.imageUrl)
-    const existing = groups.get(key)
-    if (existing) existing.push(p)
-    else groups.set(key, [p])
-  }
+  const years = Array.from(new Set(pieces.map((p) => p.year).filter((v): v is number => Boolean(v)))).sort(
+    (a, b) => b - a,
+  )
+  const types = Array.from(
+    new Set(pieces.flatMap((p) => p.type.split(",").map((value) => value.trim()).filter(Boolean))),
+  ).sort((a, b) => a.localeCompare(b, "ru"))
 
-  const duplicateGroups = Array.from(groups.values()).filter((g) => g.length > 1)
+  const counts = new Map<string, number>()
+  pieces.forEach((p) => counts.set(duplicateKey(p.imageUrl), (counts.get(duplicateKey(p.imageUrl)) ?? 0) + 1))
+  const duplicateIds = new Set(
+    pieces.filter((p) => (counts.get(duplicateKey(p.imageUrl)) ?? 0) > 1).map((p) => p.id),
+  )
 
-  if (duplicateGroups.length === 0) return null
+  const filtered = pieces.filter((p) => {
+    const matchesCrew = crew === "all" || pieceCrews(p).includes(crew)
+    const matchesArtist = artist === "all" || splitArtists(p.artist).includes(artist)
+    const matchesYear = year === "all" || String(p.year) === year
+    const matchesType = pieceType === "all" || p.type.split(",").map((v) => v.trim()).includes(pieceType)
+    return matchesCrew && matchesArtist && matchesYear && matchesType
+  })
+
+  const selectClass =
+    "w-full border border-white/20 bg-black px-3 py-2 text-white focus:border-lime-400 focus:outline-none"
 
   return (
-    <div className="rounded border border-red-500/50 bg-red-950/20 p-4">
-      <div className="mb-3 flex items-center gap-2">
-        <span className="text-red-400" style={{ ...IMPACT, fontSize: 16 }}>
-          ОБНАРУЖЕНЫ ДУБЛИКАТЫ
-        </span>
-        <span className="text-red-400/60" style={{ ...MONO, fontSize: 12 }}>
-          ({duplicateGroups.reduce((s, g) => s + g.length, 0)} фото в {duplicateGroups.length} группах)
-        </span>
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 gap-3 border border-white/10 bg-white/[0.02] p-4 sm:grid-cols-2 lg:grid-cols-4">
+        <ContentFilter label="Команда" value={crew} onChange={setCrew} options={crewNames} className={selectClass} />
+        <ContentFilter label="Художник" value={artist} onChange={setArtist} options={artistNames} className={selectClass} />
+        <ContentFilter
+          label="Год"
+          value={year}
+          onChange={setYear}
+          options={years.map(String)}
+          className={selectClass}
+        />
+        <ContentFilter label="Тип рисунка" value={pieceType} onChange={setPieceType} options={types} className={selectClass} />
       </div>
-      <div className="space-y-4">
-        {duplicateGroups.map((group, gi) => (
-          <div key={gi}>
-            <p className="mb-2 text-white/40" style={{ ...MONO, fontSize: 10, letterSpacing: "0.1em" }}>
-              ГРУППА {gi + 1} · {getFilename(group[0].imageUrl)}
-            </p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-              {group.map((p) => (
-                <PieceThumb key={p.id} piece={p} onOpen={onOpen} highlight />
-              ))}
-            </div>
-          </div>
-        ))}
+
+      <div className="flex items-center justify-between gap-4" style={{ ...MONO, fontSize: 11 }}>
+        <span className="text-white/40">ПОКАЗАНО: {filtered.length} / {pieces.length}</span>
+        {duplicateIds.size > 0 && <span className="text-red-400">ДУБЛИКАТОВ: {duplicateIds.size}</span>}
       </div>
+
+      {filtered.length > 0 ? (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((p) => (
+            <PieceThumb key={p.id} piece={p} onOpen={onOpen} highlight={duplicateIds.has(p.id)} />
+          ))}
+        </div>
+      ) : (
+        <p className="border border-white/10 px-4 py-8 text-center text-white/40" style={MONO}>
+          ПО ЭТИМ ФИЛЬТРАМ РАБОТ НЕТ
+        </p>
+      )}
     </div>
   )
 }
 
-// ---------------------------------------------------------------------------
-// A group of pieces (one crew or one artist) as a labeled thumbnail grid.
-// ---------------------------------------------------------------------------
-function PieceGroup({
-  name,
-  pieces,
-  onOpen,
+function ContentFilter({
+  label,
+  value,
+  onChange,
+  options,
+  className,
 }: {
-  name: string
-  pieces: Piece[]
-  onOpen: (p: Piece) => void
+  label: string
+  value: string
+  onChange: (value: string) => void
+  options: string[]
+  className: string
 }) {
   return (
-    <div>
-      <div className="mb-2 flex items-center gap-2" style={MONO}>
-        <span className="text-white" style={{ fontSize: 13 }}>
-          {name}
-        </span>
-        <span className="text-white/30" style={{ fontSize: 11 }}>
-          ({pieces.length})
-        </span>
-      </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-        {pieces.map((p) => (
-          <PieceThumb key={p.id} piece={p} onOpen={onOpen} />
+    <label className="flex flex-col gap-1.5">
+      <span className="tracking-widest text-white/40" style={{ ...MONO, fontSize: 10 }}>
+        {label.toUpperCase()}
+      </span>
+      <select value={value} onChange={(event) => onChange(event.target.value)} className={className} style={{ ...MONO, fontSize: 12 }}>
+        <option value="all">ВСЕ</option>
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option.toUpperCase()}
+          </option>
         ))}
-      </div>
-    </div>
+      </select>
+    </label>
   )
 }
 
@@ -1197,7 +1196,7 @@ function AddVideoForm({ onDone }: { onDone: () => void }) {
     setMsg(null)
     try {
       await addVideo(formData)
-      setMsg("Видео добавлено")
+      setMsg("Видео до��авлено")
       onDone()
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Ошибка")
