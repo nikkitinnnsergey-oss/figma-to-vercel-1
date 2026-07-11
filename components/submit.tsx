@@ -138,6 +138,9 @@ export function Submit({
         }
       }
       setFiles((p) => [...p, ...prepared])
+      // Сразу показываем наглядный редактор первой добавленной фотографии,
+      // не заставляя пользователя искать и нажимать её миниатюру.
+      if (prepared[0]) setEditingKey(prepared[0].key)
     } finally {
       setPreparing(false)
     }
@@ -212,7 +215,7 @@ export function Submit({
           throw new Error("Укажите художника или выберите тег ATMOSPHERE — нажмите на превью, чтобы заполнить данные")
         }
         // Upload each prepared file and create one submission per photo,
-        // используя его собственные метаданные.
+        // используя его собственн��е метаданные.
         for (let i = 0; i < files.length; i++) {
           const f = files[i]
           const blob = await upload(`submissions/${f.uploadFile.name}`, f.uploadFile, {
@@ -373,7 +376,7 @@ export function Submit({
                     </p>
                     <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5">
                       {files.map((f) => {
-                        const filled = Boolean(f.artist.trim())
+                        const filled = Boolean(f.artist.trim()) || isAtmosphere(f.type)
                         return (
                           <div
                             key={f.key}
