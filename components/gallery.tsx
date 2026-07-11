@@ -328,19 +328,29 @@ function GalleryGrid({
 
   // Build blocks once orientations are known.
   // A "feature block" = 1 portrait (left, row-spanning) + 4 non-portrait.
+  // Everything else is collected into "row" blocks rendered as a 3-column grid.
   // Items whose orientation is still "unknown" are treated as "other" for layout.
   const blocks: Array<
     | { type: "feature"; portrait: Piece; rest: [Piece, Piece, Piece, Piece] }
-    | { type: "plain"; piece: Piece }
+    | { type: "row"; pieces: Piece[] }
   > = []
 
   const remaining = [...items]
+  let currentRow: Piece[] = []
+  const flushRow = () => {
+    if (currentRow.length > 0) {
+      blocks.push({ type: "row", pieces: currentRow })
+      currentRow = []
+    }
+  }
+
   while (remaining.length > 0) {
     const portraitIdx = remaining.findIndex((p) => (orientations.get(p.id) ?? "unknown") === "portrait")
-    // Only form a feature block if there are ≥4 non-portrait items after/around it.
+    // Only form a feature block if there are ≥4 non-portrait items around it.
     if (portraitIdx !== -1) {
       const nonPortrait = remaining.filter((_, i) => i !== portraitIdx)
       if (nonPortrait.length >= 4) {
+        flushRow() // close any accumulated plain row before the feature block
         const portrait = remaining[portraitIdx]
         remaining.splice(portraitIdx, 1)
         const four = remaining.splice(0, 4) as [Piece, Piece, Piece, Piece]
@@ -348,22 +358,26 @@ function GalleryGrid({
         continue
       }
     }
-    // No eligible feature block — emit one plain card.
-    blocks.push({ type: "plain", piece: remaining.shift()! })
+    // No eligible feature block — accumulate into the current plain row.
+    currentRow.push(remaining.shift()!)
   }
+  flushRow()
 
   return (
     <div className="mt-6 space-y-4">
       {blocks.map((block, bi) => {
-        if (block.type === "plain") {
+        if (block.type === "row") {
           return (
-            <div key={block.piece.id} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 items-start">
-              <PieceCard
-                piece={block.piece}
-                onOpen={() => onOpen(block.piece)}
-                adminControls={adminControls(block.piece)}
-                onOrientation={setOrientation}
-              />
+            <div key={`row-${bi}`} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 items-start">
+              {block.pieces.map((p) => (
+                <PieceCard
+                  key={p.id}
+                  piece={p}
+                  onOpen={() => onOpen(p)}
+                  adminControls={adminControls(p)}
+                  onOrientation={setOrientation}
+                />
+              ))}
             </div>
           )
         }
@@ -375,14 +389,15 @@ function GalleryGrid({
             className="grid gap-4"
             style={{ gridTemplateColumns: "1fr 2fr", gridTemplateRows: "auto" }}
           >
-            {/* Portrait — left, spans full height via align-self stretch */}
+            {/* Portrait — left, spans full height via align-self stretch.
+                Uses "fill" so the 3:4 image is fitted (object-contain), not cropped. */}
             <div className="row-span-2 self-stretch">
               <PieceCard
                 piece={block.portrait}
                 onOpen={() => onOpen(block.portrait)}
                 adminControls={adminControls(block.portrait)}
                 onOrientation={setOrientation}
-                forceAspect="3/4"
+                fill
               />
             </div>
             {/* 2×2 landscape grid on the right */}
@@ -415,6 +430,7 @@ function PieceCard({
   adminControls,
   onOrientation,
   forceAspect,
+  fill,
 }: {
   piece: Piece
   onOpen: () => void
@@ -422,6 +438,9 @@ function PieceCard({
   onOrientation?: (id: string, o: Orientation) => void
   // When set, always use this aspect ratio with object-cover (layout override).
   forceAspect?: "4/3" | "3/4"
+  // When true, the image fills the card's full height and is fitted with
+  // object-contain (no crop) — used for the portrait in a feature block.
+  fill?: boolean
 }) {
   const handleLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
     const img = e.currentTarget
@@ -429,7 +448,7 @@ function PieceCard({
     onOrientation?.(piece.id, o)
   }
 
-  const imgClass = "absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105"
+  const coverClass = "absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105"
   const aspectStyle = forceAspect
     ? { aspectRatio: forceAspect.replace("/", " / ") }
     : { aspectRatio: "4 / 3" }
@@ -440,8 +459,12 @@ function PieceCard({
       className="group relative flex h-full cursor-pointer flex-col overflow-hidden border border-white/10 bg-black transition hover:border-lime-400/60"
     >
       {adminControls}
-      <div className="relative flex-1 overflow-hidden" style={forceAspect ? aspectStyle : undefined}>
-        {forceAspect ? (
+      <div
+        className="relative flex-1 overflow-hidden"
+        style={forceAspect ? aspectStyle : fill ? { minHeight: 0 } : undefined}
+      >
+        {fill ? (
+          // Fill parent height, fit the whole image without cropping.
           <img
             src={thumb(piece.image, 800)}
             alt={piece.title}
@@ -449,7 +472,17 @@ function PieceCard({
             loading="lazy"
             decoding="async"
             onLoad={handleLoad}
-            className={imgClass}
+            className="absolute inset-0 h-full w-full object-contain transition duration-700 group-hover:scale-105"
+          />
+        ) : forceAspect ? (
+          <img
+            src={thumb(piece.image, 800)}
+            alt={piece.title}
+            crossOrigin="anonymous"
+            loading="lazy"
+            decoding="async"
+            onLoad={handleLoad}
+            className={coverClass}
           />
         ) : (
           // No forced aspect — render naturally (block w-full), no crop.
