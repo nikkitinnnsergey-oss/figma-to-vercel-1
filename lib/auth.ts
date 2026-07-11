@@ -41,9 +41,16 @@ export const auth = betterAuth({
     // Без SameSite=None браузер блокирует cookie в любом iframe-контексте,
     // что приводит к разлогину при каждом обновлении страницы.
     // SameSite=None безопасен, пока Secure=true (HTTPS-only).
+    //
+    // partitioned=true включает CHIPS (Cookies Having Independent Partitioned
+    // State). Начиная с Chrome 114+ сторонние cookie в cross-site iframe
+    // блокируются, ЕСЛИ у них нет атрибута Partitioned. Без него cookie
+    // сессии не сохраняется между обновлениями страницы в предпросмотре v0,
+    // из-за чего админа "выкидывает" после каждого рефреша.
     defaultCookieAttributes: {
       sameSite: "none" as const,
       secure: true,
+      partitioned: true,
     },
   },
 })
