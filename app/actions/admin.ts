@@ -3,7 +3,7 @@
 import { db } from "@/lib/db"
 import { pieces, videos, submissions, crews, artists, pieceDrafts, archivedItems } from "@/lib/db/schema"
 import { requireAdmin } from "@/lib/require-admin"
-import { desc, eq, and } from "drizzle-orm"
+import { desc, eq, and, inArray } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import {
   archiveItem,
@@ -214,9 +214,17 @@ export async function addPiece(formData: FormData) {
   revalidateContent()
 }
 
-export async function setPieceInSlideshow(id: number, inSlideshow: boolean) {
+export async function saveSlideshowSelection(selectedIds: number[]) {
   await requireAdmin()
-  await db.update(pieces).set({ inSlideshow }).where(eq(pieces.id, id))
+  const ids = [...new Set(selectedIds.filter(Number.isInteger))]
+
+  await db.transaction(async (tx) => {
+    await tx.update(pieces).set({ inSlideshow: false })
+    if (ids.length > 0) {
+      await tx.update(pieces).set({ inSlideshow: true }).where(inArray(pieces.id, ids))
+    }
+  })
+
   revalidateContent()
 }
 

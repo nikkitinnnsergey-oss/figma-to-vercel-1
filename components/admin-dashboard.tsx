@@ -14,7 +14,7 @@ import {
   deletePiece,
   deleteVideo,
   updatePiece,
-  setPieceInSlideshow,
+  saveSlideshowSelection,
   publishDraft,
   deleteDraft,
   restoreArchived,
@@ -484,8 +484,6 @@ export function AdminDashboard({
                 crewNames={crewNames}
                 artistNames={artistNames}
                 onOpen={(p) => setEditTarget({ mode: "piece", data: p })}
-                onToggleSlideshow={(p) => run(() => setPieceInSlideshow(p.id, !p.inSlideshow))}
-                disabled={isPending}
               />
             </div>
             <div>
@@ -684,11 +682,13 @@ function PieceThumb({
   piece,
   onOpen,
   onToggleSlideshow,
+  selected,
   disabled,
 }: {
   piece: Piece
   onOpen: (p: Piece) => void
   onToggleSlideshow: (p: Piece) => void
+  selected: boolean
   disabled?: boolean
 }) {
   return (
@@ -715,7 +715,7 @@ function PieceThumb({
           >
             ОТКРЫТЬ
           </span>
-          {piece.inSlideshow && (
+          {selected && (
             <span className="absolute left-2 top-2 bg-lime-400 px-2 py-1 text-black" style={{ ...MONO, fontSize: 9 }}>
               В СЛАЙДШОУ
             </span>
@@ -737,7 +737,7 @@ function PieceThumb({
       <label className="flex cursor-pointer items-start gap-2 border-t border-white/10 px-2 py-2 text-white/60 hover:text-white">
         <input
           type="checkbox"
-          checked={piece.inSlideshow}
+          checked={selected}
           disabled={disabled}
           onChange={() => onToggleSlideshow(piece)}
           className="mt-0.5 h-4 w-4 accent-lime-400"
@@ -766,20 +766,51 @@ function ContentPiecesGrid({
   crewNames,
   artistNames,
   onOpen,
-  onToggleSlideshow,
-  disabled,
 }: {
   pieces: Piece[]
   crewNames: string[]
   artistNames: string[]
   onOpen: (p: Piece) => void
-  onToggleSlideshow: (p: Piece) => void
-  disabled?: boolean
 }) {
+  const router = useRouter()
+  const [isSaving, startSaving] = useTransition()
   const [crew, setCrew] = useState("all")
   const [artist, setArtist] = useState("all")
   const [year, setYear] = useState("all")
   const [pieceType, setPieceType] = useState("all")
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(
+    () => new Set(pieces.filter((p) => p.inSlideshow).map((p) => p.id)),
+  )
+  const [savedIds, setSavedIds] = useState<Set<number>>(
+    () => new Set(pieces.filter((p) => p.inSlideshow).map((p) => p.id)),
+  )
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saved" | "error">("idle")
+
+  const hasChanges =
+    selectedIds.size !== savedIds.size || [...selectedIds].some((id) => !savedIds.has(id))
+
+  function toggleSlideshow(id: number) {
+    setSelectedIds((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+    setSaveStatus("idle")
+  }
+
+  function saveChanges() {
+    startSaving(async () => {
+      try {
+        await saveSlideshowSelection([...selectedIds])
+        setSavedIds(new Set(selectedIds))
+        setSaveStatus("saved")
+        router.refresh()
+      } catch {
+        setSaveStatus("error")
+      }
+    })
+  }
 
   const years = Array.from(new Set(pieces.map((p) => p.year).filter((v): v is number => Boolean(v)))).sort(
     (a, b) => b - a,
@@ -820,6 +851,24 @@ function ContentPiecesGrid({
         <ContentFilter label="Тип рисунка" value={pieceType} onChange={setPieceType} options={types} className={selectClass} />
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-3 border border-lime-400/30 bg-lime-400/5 p-4">
+        <div style={{ ...MONO, fontSize: 11 }}>
+          <p className="text-white">В СЛАЙДШОУ ВЫБРАНО: {selectedIds.size}</p>
+          {hasChanges && <p className="mt-1 text-yellow-300">ЕСТЬ НЕСОХРАНЁННЫЕ ИЗМЕНЕНИЯ</p>}
+          {saveStatus === "saved" && !hasChanges && <p className="mt-1 text-lime-400">ИЗМЕНЕНИЯ СОХРАНЕНЫ</p>}
+          {saveStatus === "error" && <p className="mt-1 text-red-400">НЕ УДАЛОСЬ СОХРАНИТЬ. ПОПРОБУЙТЕ ЕЩЁ РАЗ</p>}
+        </div>
+        <button
+          type="button"
+          onClick={saveChanges}
+          disabled={isSaving || !hasChanges}
+          className="bg-lime-400 px-5 py-3 text-black transition hover:bg-lime-300 disabled:cursor-not-allowed disabled:opacity-40"
+          style={{ ...MONO, fontSize: 11 }}
+        >
+          {isSaving ? "СОХРАНЕНИЕ..." : "СОХРАНИТЬ ИЗМЕНЕНИЯ"}
+        </button>
+      </div>
+
       <div className="flex items-center justify-between gap-4" style={{ ...MONO, fontSize: 11 }}>
         <span className="text-white/40">ПОКАЗАНО: {filtered.length} / {pieces.length}</span>
         {duplicateIds.size > 0 && <span className="text-red-400">ДУБЛИКАТОВ: {duplicateIds.size}</span>}
@@ -832,8 +881,9 @@ function ContentPiecesGrid({
               key={p.id}
               piece={p}
               onOpen={onOpen}
-              onToggleSlideshow={onToggleSlideshow}
-              disabled={disabled}
+              onToggleSlideshow={() => toggleSlideshow(p.id)}
+              selected={selectedIds.has(p.id)}
+              disabled={isSaving}
             />
           ))}
         </div>
