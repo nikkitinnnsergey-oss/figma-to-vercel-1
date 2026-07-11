@@ -743,17 +743,6 @@ function PieceThumb({
   )
 }
 
-// Normalize a Blob filename so repeated uploads of the same source filename
-// are grouped even when Vercel Blob appends a random suffix.
-function duplicateKey(url: string) {
-  try {
-    const filename = decodeURIComponent(new URL(url).pathname.split("/").pop() ?? url).toLowerCase()
-    return filename.replace(/-[a-z0-9]{8,}(?=\.[^.]+$)/i, "")
-  } catch {
-    return url.toLowerCase().split("?")[0]
-  }
-}
-
 function ContentPiecesGrid({
   pieces,
   crewNames,
@@ -776,12 +765,6 @@ function ContentPiecesGrid({
   const types = Array.from(
     new Set(pieces.flatMap((p) => p.type.split(",").map((value) => value.trim()).filter(Boolean))),
   ).sort((a, b) => a.localeCompare(b, "ru"))
-
-  const counts = new Map<string, number>()
-  pieces.forEach((p) => counts.set(duplicateKey(p.imageUrl), (counts.get(duplicateKey(p.imageUrl)) ?? 0) + 1))
-  const duplicateIds = new Set(
-    pieces.filter((p) => (counts.get(duplicateKey(p.imageUrl)) ?? 0) > 1).map((p) => p.id),
-  )
 
   const filtered = pieces.filter((p) => {
     const matchesCrew = crew === "all" || pieceCrews(p).includes(crew)
@@ -832,7 +815,6 @@ function ContentPiecesGrid({
 
       <div className="flex items-center justify-between gap-4" style={{ ...MONO, fontSize: 11 }}>
         <span className="text-white/40">ПОКАЗАНО: {filtered.length} / {pieces.length}</span>
-        {duplicateIds.size > 0 && <span className="text-red-400">ДУБЛИКАТОВ: {duplicateIds.size}</span>}
       </div>
 
       {filtered.length > 0 ? (
