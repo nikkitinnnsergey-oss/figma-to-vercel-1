@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo } from "react"
+import { useMemo, useState, useEffect } from "react"
 import Link from "next/link"
 import { PIECES, MONO, IMPACT, splitArtists, artistCrewPairs, crewsInCell, UNKNOWN_AUTHOR, type Piece } from "@/lib/pieces-data"
 import { SectionTitle } from "@/components/gallery"
@@ -46,8 +46,16 @@ export function Artists({
     return Array.from(map.entries())
       // Художников-заглушки ("?", "__") видят только админы.
       .filter(([name]) => isAdmin || !isPlaceholderName(name))
-      .slice(0, 9)
   }, [items, artistNames, isAdmin])
+
+  // Перемешиваем один раз после гидрации (только на клиенте),
+  // чтобы порядок был разным при каждой загрузке страницы.
+  // SSR и первый рендер используют исходный порядок — без hydration mismatch.
+  const [shuffledList, setShuffledList] = useState(list)
+  useEffect(() => {
+    setShuffledList([...list].sort(() => 0.5 - Math.random()))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   return (
     <section id="artists" className="border-b border-lime-400/20 bg-black">
@@ -58,8 +66,8 @@ export function Artists({
             <AdminAddPieceButton crewOptions={crewNames} artistOptions={artistNames ?? []} />
           </div>
         )}
-        <div className="mt-10 grid grid-cols-1 gap-px bg-white/10 sm:grid-cols-2 lg:grid-cols-3">
-          {list.map(([name, info]) => {
+          <div className="mt-10 grid grid-cols-1 gap-px bg-white/10 sm:grid-cols-2 lg:grid-cols-3">
+          {shuffledList.slice(0, 9).map(([name, info]) => {
             const hasYears = info.years.length > 0
             const min = hasYears ? Math.min(...info.years) : 0
             const max = hasYears ? Math.max(...info.years) : 0
