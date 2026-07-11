@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback, useRef } from "react"
-import { HERO_IMAGES, MONO, IMPACT, type Piece } from "@/lib/pieces-data"
+import { HERO_IMAGES, MONO, IMPACT, splitTypes, type Piece } from "@/lib/pieces-data"
 import { thumb } from "@/lib/img"
 import { artistCrewPairs } from "@/lib/pieces-data"
 
@@ -13,8 +13,11 @@ import { artistCrewPairs } from "@/lib/pieces-data"
 const MAX_SLIDES = 12
 const INTERVAL_MS = 4500
 
-const TRAIN_TYPES = new Set(["FREIGHT", "WHOLECAR", "PANEL"])
-const WALL_TYPES = new Set(["PIECE"])
+const TRAIN_TYPES = new Set(["freight", "wholecar", "panel"])
+const WALL_TYPES = new Set(["piece"])
+
+// A piece "is" a category if ANY of its (possibly multiple) types match.
+const hasAnyType = (p: Piece, set: Set<string>) => splitTypes(p.type).some((t) => set.has(t))
 
 function shuffle<T>(arr: T[]): T[] {
   return [...arr].sort(() => 0.5 - Math.random())
@@ -36,8 +39,8 @@ function buildSlides(items: Piece[]): { src: string; artist: string; year: numbe
     return HERO_IMAGES.map((src) => ({ src, artist: "", year: 0 }))
   }
 
-  const trains = shuffle(withImages.filter((p) => TRAIN_TYPES.has((p.type ?? "").toUpperCase())))
-  const walls  = shuffle(withImages.filter((p) => WALL_TYPES.has((p.type ?? "").toUpperCase())))
+  const trains = shuffle(withImages.filter((p) => hasAnyType(p, TRAIN_TYPES)))
+  const walls  = shuffle(withImages.filter((p) => hasAnyType(p, WALL_TYPES)))
 
   // Fill up to MAX_SLIDES: trains first, then walls, then anything else if still short.
   const pool: Piece[] = []
@@ -48,7 +51,7 @@ function buildSlides(items: Piece[]): { src: string; artist: string; year: numbe
   add(walls)
   // Fallback: add any remaining piece types if the archive is small.
   if (pool.length < 4) {
-    add(shuffle(withImages.filter((p) => !TRAIN_TYPES.has((p.type ?? "").toUpperCase()) && !WALL_TYPES.has((p.type ?? "").toUpperCase()))))
+    add(shuffle(withImages.filter((p) => !hasAnyType(p, TRAIN_TYPES) && !hasAnyType(p, WALL_TYPES))))
   }
 
   return (pool.length > 0 ? pool : withImages.slice(0, MAX_SLIDES)).map(toSlide)

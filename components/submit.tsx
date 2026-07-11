@@ -7,7 +7,8 @@ import { SectionTitle } from "./gallery"
 import { Upload, Link as LinkIcon, ImagePlus, Video as VideoIcon, CheckCircle2, X, Pencil } from "lucide-react"
 import { createSubmission } from "@/app/actions/public"
 import { upload } from "@vercel/blob/client"
-import { LOCATIONS, joinPairs, artistCrewPairs } from "@/lib/pieces-data"
+import { LOCATIONS, DEFAULT_TYPE, joinPairs, artistCrewPairs } from "@/lib/pieces-data"
+import { TypeMultiSelect } from "@/components/type-select"
 import { isSupportedImageFile, prepareImageForUpload } from "@/lib/image-file"
 import { AdminAddPieceButton, ArtistCrewFields } from "@/components/admin-inline"
 import exifr from "exifr"
@@ -26,7 +27,7 @@ type PhotoMeta = {
   note: string
 }
 
-const EMPTY_META: PhotoMeta = { artist: "", crew: "", year: "", type: "train", location: "", note: "" }
+const EMPTY_META: PhotoMeta = { artist: "", crew: "", year: "", type: DEFAULT_TYPE, location: "", note: "" }
 
 // A file the visitor picked, already prepared for upload (HEIC converted to JPEG).
 type Prepared = PhotoMeta & {
@@ -458,18 +459,8 @@ export function Submit({
                   <Field label="Год">
                     <Input name="year" placeholder="2025" type="number" />
                   </Field>
-                  <Field label="Тип">
-                    <select
-                      name="type"
-                      className="w-full border border-white/20 bg-black px-3 py-2 text-white focus:border-lime-400 focus:outline-none"
-                      style={{ ...MONO, fontSize: 13 }}
-                    >
-                      <option value="train">train</option>
-                      <option value="wall">wall</option>
-                      <option value="wholecar">wholecar</option>
-                      <option value="throwup">throw-up</option>
-                      <option value="tag">tag</option>
-                    </select>
+                  <Field label="Тип (можно выбрать несколько)">
+                    <TypeMultiSelect name="type" defaultValue={DEFAULT_TYPE} />
                   </Field>
                 </div>
                 <Field label="Локация">
@@ -660,20 +651,13 @@ function PhotoEditor({
             </label>
             <label className="flex flex-col gap-1">
               <span className="tracking-widest text-white/40" style={{ fontSize: 10 }}>
-                ТИП
+                ТИП (можно выбрать несколько)
               </span>
-              <select
+              <TypeMultiSelect
+                size="sm"
                 value={photo.type}
-                onChange={(e) => onPatch({ type: e.target.value })}
-                className={inputCls}
-                style={{ fontSize: 13 }}
-              >
-                <option value="train">train</option>
-                <option value="wall">wall</option>
-                <option value="wholecar">wholecar</option>
-                <option value="throwup">throw-up</option>
-                <option value="tag">tag</option>
-              </select>
+                onChange={(next) => onPatch({ type: next })}
+              />
             </label>
           </div>
           <label className="flex flex-col gap-1">

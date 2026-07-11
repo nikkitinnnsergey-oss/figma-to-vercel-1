@@ -12,7 +12,7 @@ import {
   purgeArchivedRow,
   ARCHIVE_RETENTION_DAYS,
 } from "@/lib/archive"
-import { joinPairs, artistCrewPairs } from "@/lib/pieces-data"
+import { joinPairs, artistCrewPairs, DEFAULT_TYPE } from "@/lib/pieces-data"
 
 // Collect the paired "artist"/"crew" inputs from a form into aligned,
 // comma-separated strings so художник и его команда связаны по позиции.
@@ -73,7 +73,7 @@ async function publishSubmission(sub: typeof submissions.$inferSelect, reviewerE
       crew: sub.crew,
       crew2: sub.crew2,
       year: sub.year,
-      type: sub.type ?? "train",
+      type: sub.type ?? DEFAULT_TYPE,
       location: sub.location,
       imageUrl: sub.imageUrl ?? "",
       note: sub.note,
@@ -206,7 +206,7 @@ export async function addPiece(formData: FormData) {
     crew: crew || null,
     crew2: null,
     year: yearRaw ? Number.parseInt(yearRaw, 10) : null,
-    type: (formData.get("type") as string) || "train",
+    type: (formData.get("type") as string) || DEFAULT_TYPE,
     location: (formData.get("location") as string)?.trim() || null,
     imageUrl,
     note: (formData.get("note") as string)?.trim() || null,
@@ -245,7 +245,7 @@ export async function updatePiece(id: number, formData: FormData) {
       crew: crew || null,
       crew2: null,
       year: yearRaw ? Number.parseInt(yearRaw, 10) : null,
-      type: (formData.get("type") as string) || "train",
+      type: (formData.get("type") as string) || DEFAULT_TYPE,
       location: (formData.get("location") as string)?.trim() || null,
     })
     .where(eq(pieces.id, id))
@@ -273,7 +273,7 @@ export async function createDraft(formData: FormData) {
       crew: pair.crew || null,
       crew2: null,
       year: yearRaw ? Number.parseInt(yearRaw, 10) : null,
-      type: (formData.get("type") as string) || "train",
+      type: (formData.get("type") as string) || DEFAULT_TYPE,
       location: (formData.get("location") as string)?.trim() || null,
       blobPathname,
     })
@@ -317,7 +317,7 @@ export async function updateDraft(id: number, formData: FormData) {
       crew: pair.crew || null,
       crew2: null,
       year: yearRaw ? Number.parseInt(yearRaw, 10) : null,
-      type: (formData.get("type") as string) || "train",
+      type: (formData.get("type") as string) || DEFAULT_TYPE,
       location: (formData.get("location") as string)?.trim() || null,
     })
     .where(eq(pieceDrafts.id, id))
@@ -361,7 +361,7 @@ export async function publishDraft(id: number) {
     crew: row.crew?.trim() || null,
     crew2: row.crew2?.trim() || null,
     year: row.year,
-    type: row.type || "train",
+    type: row.type || DEFAULT_TYPE,
     location: row.location?.trim() || null,
     imageUrl: draftImageUrl(row.blobPathname),
   })

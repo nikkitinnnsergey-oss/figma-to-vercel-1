@@ -19,7 +19,8 @@ import {
   restoreArchived,
   deleteArchivedPermanently,
 } from "@/app/actions/admin"
-import { TYPES, LOCATIONS, splitArtists, artistCrewPairs, joinPairs, pieceCrews } from "@/lib/pieces-data"
+import { LOCATIONS, DEFAULT_TYPE, splitArtists, artistCrewPairs, joinPairs, pieceCrews, typeLabels } from "@/lib/pieces-data"
+import { TypeMultiSelect } from "@/components/type-select"
 import { markFeedbackRead, deleteFeedback } from "@/app/actions/feedback"
 import { AdminAddPieceButton, ArtistCrewFields } from "@/components/admin-inline"
 import { thumb } from "@/lib/img"
@@ -124,11 +125,6 @@ type Tab = "pending" | "drafts" | "add" | "content" | "feedback" | "archive"
 
 // The editing window can target either a pending submission or a published piece.
 type EditTarget = { mode: "submission"; data: Sub } | { mode: "piece"; data: Piece }
-
-// Human-readable label for a piece type id.
-function typeLabel(id: string) {
-  return TYPES.find((t) => t.id === id)?.label ?? id
-}
 
 // Group pieces by a key (crew or artist), preserving order and bucketing empties.
 function groupPieces(pieces: Piece[], by: "crew" | "artist", emptyLabel: string) {
@@ -316,7 +312,7 @@ export function AdminDashboard({
                     {s.title}
                   </div>
                   <div className="text-sm text-white/60">
-                    {[s.artist, s.crew, s.crew2, s.year, s.type, s.location].filter(Boolean).join(" · ")}
+                    {[s.artist, s.crew, s.crew2, s.year, typeLabels(s.type), s.location].filter(Boolean).join(" · ")}
                   </div>
                   {s.videoUrl && (
                     <a href={s.videoUrl} target="_blank" rel="noreferrer" className="block text-sm text-lime-400 hover:underline">
@@ -365,7 +361,7 @@ export function AdminDashboard({
             )}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {drafts.map((d) => {
-                const info = [d.artist, d.crew, d.crew2, d.year, typeLabel(d.type), d.location].filter(Boolean).join(" · ")
+                const info = [d.artist, d.crew, d.crew2, d.year, typeLabels(d.type), d.location].filter(Boolean).join(" · ")
                 return (
                   <div key={d.id} className="grid grid-cols-[120px_1fr] gap-3 border border-white/15 p-3">
                     <button
@@ -786,7 +782,7 @@ function EditModal({
   const [artistList, setArtistList] = useState<string[]>(initialPairs.map((p) => p.artist))
   const [crewList, setCrewList] = useState<string[]>(initialPairs.map((p) => p.crew))
   const [year, setYear] = useState(data.year != null ? String(data.year) : "")
-  const [type, setType] = useState(data.type ?? "train")
+  const [type, setType] = useState(data.type ?? DEFAULT_TYPE)
   const [location, setLocation] = useState(data.location ?? "")
   const [error, setError] = useState<string | null>(null)
   const [downloading, setDownloading] = useState(false)
@@ -798,10 +794,6 @@ function EditModal({
   } catch {
     meta = {}
   }
-
-  // Ensure the current type is always selectable even if it predates TYPES.
-  const typeIds = TYPES.filter((t) => t.id !== "all").map((t) => t.id)
-  const typeChoices = type && !typeIds.includes(type) ? [type, ...typeIds] : typeIds
 
   function buildFd() {
     const fd = new FormData()
@@ -962,20 +954,9 @@ function EditModal({
               </label>
               <label className="block">
                 <span className="tracking-widest text-white/40" style={{ fontSize: 10 }}>
-                  ТИП
+                  ТИП (можно выбрать несколько)
                 </span>
-                <select
-                  value={type}
-                  onChange={(e) => setType(e.target.value)}
-                  className={fieldCls}
-                  style={{ fontSize: 13 }}
-                >
-                  {typeChoices.map((id) => (
-                    <option key={id} value={id} className="bg-black">
-                      {typeLabel(id)}
-                    </option>
-                  ))}
-                </select>
+                <TypeMultiSelect size="sm" value={type} onChange={setType} />
               </label>
             </div>
             <label className="block">
