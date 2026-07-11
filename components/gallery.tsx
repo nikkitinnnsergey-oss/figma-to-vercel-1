@@ -69,7 +69,7 @@ function PieceCredit({ piece, withYear }: { piece: Piece; withYear?: boolean }) 
 import { ZoomableImage } from "@/components/zoomable-image"
 import { AdminAddPieceButton, AdminPieceControls } from "@/components/admin-inline"
 
-type Sort = "year-desc" | "year-asc" | "artist" | "crew"
+type Sort = "random" | "year-desc" | "year-asc" | "artist" | "crew"
 
 export function Gallery({
   items = PIECES,
@@ -90,7 +90,7 @@ export function Gallery({
   const [crew, setCrew] = useState<string>(initialCrew ?? "all")
   const [year, setYear] = useState<string>("all")
   const [type, setType] = useState<string>("all")
-  const [sort, setSort] = useState<Sort>("year-desc")
+  const [sort, setSort] = useState<Sort>("random")
 
   // Shuffle once per page load so the grid looks different every visit.
   // Initialised with the original order so SSR and the first client render
@@ -133,6 +133,7 @@ export function Gallery({
         (year === "all" || String(p.year) === year) &&
         (type === "all" || pieceHasType(p.type, type)),
     )
+    if (sort === "random") return out
     return out.sort((a, b) => {
       if (sort === "year-desc") return b.year - a.year
       if (sort === "year-asc") return a.year - b.year
@@ -200,9 +201,10 @@ export function Gallery({
             label="Сортировка"
             value={sort}
             onChange={(v) => setSort(v as Sort)}
-            options={["year-desc", "year-asc", "artist", "crew"]}
-            display={{
-              "year-desc": "новые → старые",
+              options={["random", "year-desc", "year-asc", "artist", "crew"]}
+              display={{
+                random: "случайно",
+                "year-desc": "новые → старые",
               "year-asc": "старые → новые",
               artist: "по художнику",
               crew: "по команде",
