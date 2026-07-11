@@ -578,7 +578,7 @@ export function AdminDashboard({
         {tab === "archive" && (
           <div className="space-y-4">
             <p className="text-white/40" style={{ ...MONO, fontSize: 12 }}>
-              Удалённые элементы хранятся здесь 14 дней. Их можно восстановить или удалить навсегда.
+              Удалённые элементы хран��тся здесь 14 дней. Их можно восстановить или удалить навсегда.
               По истечении срока они удаляются автоматически.
             </p>
             {archive.length === 0 && (
@@ -693,13 +693,13 @@ function PieceThumb({
 }) {
   return (
     <article className="group relative block w-full border border-white/10 text-left transition hover:border-lime-400/40">
-      <button
-        type="button"
-        onClick={() => onOpen(piece)}
-        className="block w-full text-left"
-        title="Открыть окно редактирования"
-      >
-        <div className="relative aspect-[4/3] w-full overflow-hidden bg-zinc-900">
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-zinc-900">
+        <button
+          type="button"
+          onClick={() => onOpen(piece)}
+          className="absolute inset-0 block w-full text-left"
+          title="Открыть окно редактирования"
+        >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={thumb(piece.imageUrl, 400)}
@@ -715,37 +715,37 @@ function PieceThumb({
           >
             ОТКРЫТЬ
           </span>
-          {selected && (
-            <span className="absolute left-2 top-2 bg-lime-400 px-2 py-1 text-black" style={{ ...MONO, fontSize: 9 }}>
-              В СЛАЙДШОУ
+        </button>
+        <label className="absolute inset-x-2 bottom-2 z-10 flex cursor-pointer items-center gap-2 bg-black/80 px-2 py-2 text-white/80 backdrop-blur-sm hover:text-lime-400">
+          <input
+            type="checkbox"
+            checked={selected}
+            disabled={disabled}
+            onChange={() => onToggleSlideshow(piece)}
+            className="h-4 w-4 shrink-0 accent-lime-400"
+          />
+          <span className="leading-relaxed" style={{ ...MONO, fontSize: 9 }}>
+            ИСПОЛЬЗОВАТЬ В СЛАЙДШОУ НА ГЛАВНОЙ
+          </span>
+        </label>
+      </div>
+      <button
+        type="button"
+        onClick={() => onOpen(piece)}
+        className="block w-full p-2 text-left"
+        style={{ ...MONO, fontSize: 11 }}
+      >
+        <div className="truncate text-white">
+          {artistCrewPairs(piece.artist, piece.crew).map((pair, i) => (
+            <span key={`${pair.artist}-${i}`}>
+              {i > 0 ? " · " : ""}
+              {pair.artist}
+              {pair.crew ? <span className="text-lime-400">{` (${pair.crew})`}</span> : ""}
             </span>
-          )}
-        </div>
-        <div className="p-2" style={{ ...MONO, fontSize: 11 }}>
-          <div className="truncate text-white">
-            {artistCrewPairs(piece.artist, piece.crew).map((pair, i) => (
-              <span key={`${pair.artist}-${i}`}>
-                {i > 0 ? " · " : ""}
-                {pair.artist}
-                {pair.crew ? <span className="text-lime-400">{` (${pair.crew})`}</span> : ""}
-              </span>
-            ))}
-            {piece.year ? ` · ${piece.year}` : ""}
-          </div>
+          ))}
+          {piece.year ? ` · ${piece.year}` : ""}
         </div>
       </button>
-      <label className="flex cursor-pointer items-start gap-2 border-t border-white/10 px-2 py-2 text-white/60 hover:text-white">
-        <input
-          type="checkbox"
-          checked={selected}
-          disabled={disabled}
-          onChange={() => onToggleSlideshow(piece)}
-          className="mt-0.5 h-4 w-4 accent-lime-400"
-        />
-        <span className="leading-relaxed" style={{ ...MONO, fontSize: 10 }}>
-          ИСПОЛЬЗОВАТЬ В СЛАЙДШОУ НА ГЛАВНОЙ
-        </span>
-      </label>
     </article>
   )
 }
