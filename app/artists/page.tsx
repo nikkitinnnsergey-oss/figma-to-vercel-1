@@ -1,5 +1,5 @@
 import { Header } from "@/components/header"
-import { Artists, Crews } from "@/components/artists"
+import { Artists } from "@/components/artists"
 import { Footer } from "@/components/about"
 import { getGalleryItems, getCrewNames, getArtistNames } from "@/app/actions/public"
 import { getAdmin } from "@/lib/require-admin"
@@ -17,7 +17,6 @@ export default async function ArtistsPage() {
     <div className="min-h-screen bg-black text-white">
       <Header />
       <Artists items={items} artistNames={artistNames} crewNames={crewNames} isAdmin={!!admin} />
-      <Crews items={items} crewNames={crewNames} artistNames={artistNames} isAdmin={!!admin} />
       <Footer />
     </div>
   )

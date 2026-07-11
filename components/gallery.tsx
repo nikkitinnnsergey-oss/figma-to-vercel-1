@@ -300,7 +300,7 @@ function classifyRatio(w: number, h: number): "landscape" | "portrait" | "other"
 
 type Orientation = "landscape" | "portrait" | "other" | "unknown"
 
-function GalleryGrid({
+export function GalleryGrid({
   items,
   onOpen,
   isAdmin,
