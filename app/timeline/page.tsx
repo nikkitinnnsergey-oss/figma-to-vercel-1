@@ -17,11 +17,15 @@ export default async function TimelinePage({
     const matchesCrew = !crew || [item.crew, item.crew2].some((value) => value?.split(",").map((part) => part.trim()).includes(crew))
     return matchesArtist && matchesCrew
   })
+  const query = new URLSearchParams()
+  if (artist) query.set("artist", artist)
+  if (crew) query.set("crew", crew)
+  const filterQuery = query.size > 0 ? `?${query.toString()}` : ""
 
   return (
     <main className="min-h-screen bg-black text-white">
       <Header />
-      <Timeline items={filteredItems} eras={eras} />
+      <Timeline items={filteredItems} eras={eras} filterQuery={filterQuery} />
       <Footer />
     </main>
   )
