@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react"
 import { HERO_IMAGES, MONO, IMPACT, type Piece } from "@/lib/pieces-data"
 import { thumb } from "@/lib/img"
-import { artistCrewPairs } from "@/lib/pieces-data"
+import { displayPairs } from "@/lib/pieces-data"
 
 // Pick up to MAX_SLIDES pieces that visually complement the hero text.
 // Priority 1: train pieces (FREIGHT / WHOLECAR / PANEL) — wide, horizontal,
@@ -18,7 +18,8 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 function toSlide(p: Piece) {
-  const pairs = artistCrewPairs(p.artist, p.crew)
+  // displayPairs отбрасывает плейсхолдеры "unknown author" и дубликаты имён.
+  const pairs = displayPairs(p.artist, p.crew)
   const name = pairs
     .filter((pair) => pair.artist && pair.artist !== "—")
     .map((pair) => pair.artist)

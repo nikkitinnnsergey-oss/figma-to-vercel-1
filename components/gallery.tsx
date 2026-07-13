@@ -10,7 +10,7 @@ import {
   MONO,
   IMPACT,
   splitArtists,
-  artistCrewPairs,
+  displayPairs,
   crewsInCell,
   pieceCrews,
   pieceHasType,
@@ -21,8 +21,10 @@ import { thumb } from "@/lib/img"
 
 // Показывает подписи «Художник (Команда)» для каждой связанной пары.
 // Художник — белым, команда — лаймовым в скобках. Год добавляется, если задан.
+// displayPairs чистит мусорные данные (повторные "unknown author",
+// плейсхолдеры в поле команд), чтобы художники и команды не путались.
 function PieceCredit({ piece, withYear }: { piece: Piece; withYear?: boolean }) {
-  const pairs = artistCrewPairs(piece.artist, piece.crew)
+  const pairs = displayPairs(piece.artist, piece.crew)
   return (
     <>
       {pairs.map((p, i) => {

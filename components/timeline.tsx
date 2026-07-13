@@ -1,11 +1,13 @@
 import Link from "next/link"
-import { artistCrewPairs, crewsInCell, typeLabels, type Piece } from "@/lib/pieces-data"
+import { displayPairs, crewsInCell, typeLabels, type Piece } from "@/lib/pieces-data"
 import { AdminPieceControls } from "@/components/admin-inline"
 
 // Подпись «Художник (Команда)» — тот же формат, что в остальных разделах:
 // художник белым, команды лаймовым в скобках, ссылки ведут на фильтры таймлайна.
+// displayPairs чистит мусорные данные (повторные "unknown author",
+// плейсхолдеры в поле команд), чтобы художники и команды не путались.
 export function PieceMeta({ piece }: { piece: Piece }) {
-  const pairs = artistCrewPairs(piece.artist, piece.crew)
+  const pairs = displayPairs(piece.artist, piece.crew)
   return (
     <>
       {pairs.map((pair, index) => {

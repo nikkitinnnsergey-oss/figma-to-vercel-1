@@ -119,6 +119,45 @@ export function artistCrewPairs(
   return out
 }
 
+// Плейсхолдер неизвестного автора в любых написаниях ("unknown author",
+// "UNKNOWN AUTHORS", "?") — такие токены не являются настоящими именами.
+export function isUnknownName(value: string | null | undefined): boolean {
+  const v = (value ?? "").trim().toLowerCase()
+  return v === "" || v === "—" || v === "?" || v === "unknown author" || v === "unknown authors"
+}
+
+// Пары «художник → команды» для ОТОБРАЖЕНИЯ: чистит мусорные данные, чтобы
+// художники и команды не путались в подписях.
+// - плейсхолдеры "unknown author" не показываются как команды (внутри скобок);
+// - повторные плейсхолдеры-художники схлопываются (их команды объединяются);
+// - дубликаты настоящих художников объединяются без учёта регистра;
+// - если после чистки не осталось ни одного имени и ни одной команды,
+//   возвращается одна пара с UNKNOWN_AUTHOR.
+// Хранимые строки не меняет — это только презентационный слой.
+export function displayPairs(
+  artist: string | null | undefined,
+  crew: string | null | undefined,
+): { artist: string; crew: string }[] {
+  const out: { artist: string; crews: string[] }[] = []
+  for (const pair of artistCrewPairs(artist, crew)) {
+    const name = isUnknownName(pair.artist) ? "" : pair.artist
+    const crews = crewsInCell(pair.crew).filter((c) => !isUnknownName(c))
+    if (!name && crews.length === 0) continue
+    // Дубликат художника (или очередной безымянный плейсхолдер с командами) —
+    // объединяем команды с уже существующей парой.
+    const existing = out.find((p) => p.artist.toLowerCase() === name.toLowerCase())
+    if (existing) {
+      for (const c of crews) {
+        if (!existing.crews.some((x) => x.toLowerCase() === c.toLowerCase())) existing.crews.push(c)
+      }
+      continue
+    }
+    out.push({ artist: name, crews })
+  }
+  if (out.length === 0) return [{ artist: UNKNOWN_AUTHOR, crew: "" }]
+  return out.map((p) => ({ artist: p.artist, crew: p.crews.join(", ") }))
+}
+
 // Собрать выровненные массивы имён/команд в строки для хранения.
 // Строка сохраняется, если есть художник ИЛИ команда: для «только команды»
 // в поле художника пишется placeholder "—" (агрегации его игнорируют).
@@ -198,7 +237,7 @@ export const DEFAULT_TYPE = "piece"
 // Они хранятся в одном текстовом поле `type` строкой через запятую —
 // это обратно совместимо со старыми записями, где тип был один.
 
-// Разобрать поле `type` в массив id-типов.
+// Раз��брать поле `type` в массив id-типов.
 export function splitTypes(value: string | null | undefined): string[] {
   if (!value) return []
   return value
