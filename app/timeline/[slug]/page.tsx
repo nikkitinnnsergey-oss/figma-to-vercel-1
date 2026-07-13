@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 import { Header } from "@/components/header"
 import { Footer } from "@/components/about"
 import { getEras, getGalleryItems } from "@/app/actions/public"
+import { EraPieceCard } from "@/components/timeline"
 
 export const dynamic = "force-dynamic"
 
@@ -65,13 +66,7 @@ export default async function EraPage({
           {visibleItems.length > 0 ? (
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               {visibleItems.map((item) => (
-                <article key={item.id} className="group flex flex-col gap-2">
-                  <div className="aspect-[4/3] overflow-hidden border border-white/10 bg-white/5 transition group-hover:border-lime-400">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={item.image} alt={item.title} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]" loading="lazy" />
-                  </div>
-                  <p className="truncate font-mono text-xs text-white/60">{item.artist} · {item.year}</p>
-                </article>
+                <EraPieceCard key={item.id} piece={item} href={pageHref(currentPage)} />
               ))}
             </div>
           ) : (
