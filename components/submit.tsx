@@ -14,7 +14,7 @@ import { AdminAddPieceButton, ArtistCrewFields } from "@/components/admin-inline
 import exifr from "exifr"
 
 const MONO = { fontFamily: "'Courier New', monospace" }
-const MAX_FILES = 10
+const MAX_FILES = 20
 const MAX_SIZE = 20 * 1024 * 1024
 
 // Per-photo metadata — каждое фото описывается отдельно.

@@ -331,7 +331,7 @@ function PieceFields({
 }
 
 // ---------- Add pieces (multi-file upload, per-photo metadata) ----------
-const MAX_UPLOADS = 7
+const MAX_UPLOADS = 20
 
 type UploadItem = {
   key: string
