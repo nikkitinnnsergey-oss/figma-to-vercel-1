@@ -2,7 +2,8 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { Header } from "@/components/header"
 import { Footer } from "@/components/about"
-import { getEras, getGalleryItems } from "@/app/actions/public"
+import { getEras, getGalleryItems, getCrewNames, getArtistNames } from "@/app/actions/public"
+import { getAdmin } from "@/lib/require-admin"
 import { EraPieceCard } from "@/components/timeline"
 
 export const dynamic = "force-dynamic"
@@ -16,11 +17,14 @@ export default async function EraPage({
   params: Promise<{ slug: string }>
   searchParams: Promise<{ page?: string; artist?: string; crew?: string }>
 }) {
-  const [{ slug }, query, eras, items] = await Promise.all([
+  const [{ slug }, query, eras, items, crewNames, artistNames, admin] = await Promise.all([
     params,
     searchParams,
     getEras(),
     getGalleryItems(),
+    getCrewNames(),
+    getArtistNames(),
+    getAdmin(),
   ])
   const era = eras.find((entry) => entry.slug === slug) ?? notFound()
   const selectedArtist = query.artist
@@ -66,7 +70,14 @@ export default async function EraPage({
           {visibleItems.length > 0 ? (
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               {visibleItems.map((item) => (
-                <EraPieceCard key={item.id} piece={item} href={pageHref(currentPage)} />
+                <EraPieceCard
+                  key={item.id}
+                  piece={item}
+                  href={pageHref(currentPage)}
+                  isAdmin={!!admin}
+                  crewNames={crewNames}
+                  artistNames={artistNames}
+                />
               ))}
             </div>
           ) : (

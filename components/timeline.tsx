@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { artistCrewPairs, crewsInCell, typeLabels, type Piece } from "@/lib/pieces-data"
+import { AdminPieceControls } from "@/components/admin-inline"
 
 // Подпись «Художник (Команда)» — тот же формат, что в остальных разделах:
 // художник белым, команды лаймовым в скобках, ссылки ведут на фильтры таймлайна.
@@ -42,26 +43,43 @@ export function PieceMeta({ piece }: { piece: Piece }) {
 }
 
 // Карточка работы с полным набором данных: год, тип(ы), художники и команды.
-export function EraPieceCard({ piece, href }: { piece: Piece; href: string }) {
+// Под админом поверх фото появляются кнопки редактирования/удаления тегов —
+// те же AdminPieceControls, что и в остальных разделах сайта.
+export function EraPieceCard({
+  piece,
+  href,
+  isAdmin = false,
+  crewNames = [],
+  artistNames = [],
+}: {
+  piece: Piece
+  href: string
+  isAdmin?: boolean
+  crewNames?: string[]
+  artistNames?: string[]
+}) {
   return (
     <article className="group flex flex-col border border-white/10 bg-black transition hover:border-lime-400/60">
-      <Link href={href} className="relative block aspect-[4/3] overflow-hidden bg-white/5">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={piece.image || "/placeholder.svg"}
-          alt={piece.title}
-          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-          loading="lazy"
-        />
+      <div className="relative aspect-[4/3] overflow-hidden bg-white/5">
+        <Link href={href} className="block h-full w-full">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={piece.image || "/placeholder.svg"}
+            alt={piece.title}
+            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+            loading="lazy"
+          />
+        </Link>
         {piece.year ? (
-          <span className="absolute left-0 top-0 bg-lime-400 px-2 py-1 font-mono text-[11px] tracking-[0.1em] text-black">
+          <span className="pointer-events-none absolute left-0 top-0 bg-lime-400 px-2 py-1 font-mono text-[11px] tracking-[0.1em] text-black">
             {piece.year}
           </span>
         ) : null}
-        <span className="absolute right-0 top-0 bg-black/80 px-2 py-1 font-mono text-[10px] uppercase tracking-widest text-fuchsia-400">
+        <span className="pointer-events-none absolute right-0 top-0 bg-black/80 px-2 py-1 font-mono text-[10px] uppercase tracking-widest text-fuchsia-400">
           {typeLabels(piece.type) || piece.type}
         </span>
-      </Link>
+        {isAdmin && <AdminPieceControls piece={piece} crewOptions={crewNames} artistOptions={artistNames} />}
+      </div>
       <div className="flex flex-col gap-1 p-3">
         <p className="font-mono text-xs text-white/60">
           <PieceMeta piece={piece} />
@@ -91,10 +109,16 @@ export function Timeline({
   items,
   eras,
   filterQuery = "",
+  isAdmin = false,
+  crewNames = [],
+  artistNames = [],
 }: {
   items: Piece[]
   eras: Era[]
   filterQuery?: string
+  isAdmin?: boolean
+  crewNames?: string[]
+  artistNames?: string[]
 }) {
   return (
     <section id="timeline" className="border-t border-white/10 bg-black px-4 py-16 text-white md:px-8">
@@ -131,7 +155,14 @@ export function Timeline({
                   {eraItems.length > 0 ? (
                     <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
                       {eraItems.slice(0, 12).map((item) => (
-                        <EraPieceCard key={item.id} piece={item} href={eraHref} />
+                        <EraPieceCard
+                          key={item.id}
+                          piece={item}
+                          href={eraHref}
+                          isAdmin={isAdmin}
+                          crewNames={crewNames}
+                          artistNames={artistNames}
+                        />
                       ))}
                       {eraItems.length > 12 && (
                         <Link href={eraHref} className="col-span-2 flex min-h-24 items-center justify-center border border-dashed border-lime-400/50 font-mono text-xs text-lime-400 transition hover:bg-lime-400 hover:text-black md:col-span-3">
