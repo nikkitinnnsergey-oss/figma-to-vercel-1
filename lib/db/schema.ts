@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, boolean, serial, integer } from "drizzle-orm/pg-core"
+import { pgTable, text, timestamp, boolean, serial, integer, primaryKey, index } from "drizzle-orm/pg-core"
 
 // ---- Better Auth tables (do not rename columns) ----
 export const user = pgTable("user", {
@@ -139,6 +139,27 @@ export const artists = pgTable("artists", {
   name: text("name").notNull().unique(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 })
+
+// Связи «работа ↔ художник» и «работа ↔ команда». Позиционные строки в
+// `pieces` остаются источником пар для отображения; связи используются для
+// фильтров, подсчётов и слияния дубликатов при больших объёмах (1000+ работ).
+export const pieceArtists = pgTable(
+  "piece_artists",
+  {
+    pieceId: integer("piece_id").notNull(),
+    artistId: integer("artist_id").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.pieceId, t.artistId] }), index("piece_artists_artist_idx").on(t.artistId)],
+)
+
+export const pieceCrewLinks = pgTable(
+  "piece_crews",
+  {
+    pieceId: integer("piece_id").notNull(),
+    crewId: integer("crew_id").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.pieceId, t.crewId] }), index("piece_crews_crew_idx").on(t.crewId)],
+)
 
 // Soft-delete archive. Any deleted item (piece, video, submission, draft) is
 // moved here for 14 days before being permanently purged (row + blob) by cron.

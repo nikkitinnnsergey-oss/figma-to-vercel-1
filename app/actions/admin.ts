@@ -1,9 +1,9 @@
 "use server"
 
 import { db } from "@/lib/db"
-import { pieces, videos, submissions, crews, artists, pieceDrafts, archivedItems, eras } from "@/lib/db/schema"
+import { pieces, videos, submissions, crews, artists, pieceDrafts, archivedItems, eras, pieceArtists, pieceCrewLinks } from "@/lib/db/schema"
 import { requireAdmin } from "@/lib/require-admin"
-import { desc, eq, and, inArray } from "drizzle-orm"
+import { desc, eq, and, inArray, sql } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import {
   archiveItem,
@@ -12,7 +12,8 @@ import {
   purgeArchivedRow,
   ARCHIVE_RETENTION_DAYS,
 } from "@/lib/archive"
-import { joinPairs, artistCrewPairs, DEFAULT_TYPE, isAtmosphere } from "@/lib/pieces-data"
+import { joinPairs, artistCrewPairs, crewsInCell, DEFAULT_TYPE, isAtmosphere } from "@/lib/pieces-data"
+import { canonicalizePiecePayload, syncPieceEntities, removePieceEntities, resyncPieceEntities } from "@/lib/entities"
 
 // Collect the paired "artist"/"crew" inputs from a form into aligned,
 // comma-separated strings so художник и его команда связаны по позиции.
@@ -67,18 +68,24 @@ async function publishSubmission(sub: typeof submissions.$inferSelect, reviewerE
       thumbnail: sub.imageUrl,
     })
   } else {
-    await db.insert(pieces).values({
-      title: sub.title,
-      artist: sub.artist ?? "unknown authors",
-      crew: sub.crew,
-      crew2: sub.crew2,
-      year: sub.year,
-      type: sub.type ?? DEFAULT_TYPE,
-      location: sub.location,
-      imageUrl: sub.imageUrl ?? "",
-      note: sub.note,
-      meta: sub.meta,
-    })
+    // Канонизируем имена через реестр, чтобы «sane» не породил дубликат «SANE».
+    const canon = await canonicalizePiecePayload(sub.artist ?? "unknown authors", sub.crew, sub.crew2)
+    const [inserted] = await db
+      .insert(pieces)
+      .values({
+        title: sub.title,
+        artist: canon.artist || "unknown authors",
+        crew: canon.crew,
+        crew2: canon.crew2,
+        year: sub.year,
+        type: sub.type ?? DEFAULT_TYPE,
+        location: sub.location,
+        imageUrl: sub.imageUrl ?? "",
+        note: sub.note,
+        meta: sub.meta,
+      })
+      .returning({ id: pieces.id })
+    await syncPieceEntities(inserted.id, canon.artistIds, canon.crewIds)
   }
   return true
 }
@@ -200,17 +207,22 @@ export async function addPiece(formData: FormData) {
   if (!imageUrl) throw new Error("Нужно изображение (файл или ссылка)")
 
   const yearRaw = formData.get("year") as string
-  await db.insert(pieces).values({
-    title,
-    artist,
-    crew: crew || null,
-    crew2: null,
-    year: yearRaw ? Number.parseInt(yearRaw, 10) : null,
-    type,
-    location: (formData.get("location") as string)?.trim() || null,
-    imageUrl,
-    note: (formData.get("note") as string)?.trim() || null,
-  })
+  const canon = await canonicalizePiecePayload(artist, crew)
+  const [inserted] = await db
+    .insert(pieces)
+    .values({
+      title: canon.artist || title,
+      artist: canon.artist,
+      crew: canon.crew,
+      crew2: null,
+      year: yearRaw ? Number.parseInt(yearRaw, 10) : null,
+      type,
+      location: (formData.get("location") as string)?.trim() || null,
+      imageUrl,
+      note: (formData.get("note") as string)?.trim() || null,
+    })
+    .returning({ id: pieces.id })
+  await syncPieceEntities(inserted.id, canon.artistIds, canon.crewIds)
   revalidateContent()
 }
 
@@ -251,6 +263,7 @@ export async function deletePiece(id: number) {
       row,
     })
     await db.delete(pieces).where(eq(pieces.id, id))
+    await removePieceEntities(id)
   }
   revalidateContent()
 }
@@ -263,11 +276,12 @@ export async function updatePiece(id: number, formData: FormData) {
   if (!artist && !isAtmosphere(type)) throw new Error("Укажите художника или выберите ATMOSPHERE")
 
   const yearRaw = (formData.get("year") as string)?.trim()
+  const canon = await canonicalizePiecePayload(artist, crew)
   await db
     .update(pieces)
     .set({
-      artist,
-      crew: crew || null,
+      artist: canon.artist,
+      crew: canon.crew,
       crew2: null,
       year: yearRaw ? Number.parseInt(yearRaw, 10) : null,
       type,
@@ -275,6 +289,7 @@ export async function updatePiece(id: number, formData: FormData) {
       inSlideshow: formData.get("inSlideshow") === "true",
     })
     .where(eq(pieces.id, id))
+  await syncPieceEntities(id, canon.artistIds, canon.crewIds)
   revalidateContent()
 }
 
@@ -381,20 +396,32 @@ export async function publishDraft(id: number) {
   const claimed = await db.delete(pieceDrafts).where(eq(pieceDrafts.id, id)).returning({ id: pieceDrafts.id })
   if (claimed.length === 0) return
 
-  await db.insert(pieces).values({
-    title: artist || "ATMOSPHERE",
-    artist,
-    crew: row.crew?.trim() || null,
-    crew2: row.crew2?.trim() || null,
-    year: row.year,
-    type: row.type || DEFAULT_TYPE,
-    location: row.location?.trim() || null,
-    imageUrl: draftImageUrl(row.blobPathname),
-  })
+  const canon = await canonicalizePiecePayload(artist, row.crew, row.crew2)
+  const [inserted] = await db
+    .insert(pieces)
+    .values({
+      title: canon.artist || "ATMOSPHERE",
+      artist: canon.artist,
+      crew: canon.crew,
+      crew2: canon.crew2,
+      year: row.year,
+      type: row.type || DEFAULT_TYPE,
+      location: row.location?.trim() || null,
+      imageUrl: draftImageUrl(row.blobPathname),
+    })
+    .returning({ id: pieces.id })
+  await syncPieceEntities(inserted.id, canon.artistIds, canon.crewIds)
   revalidateContent()
 }
 
 // ---- Crews & artists directories ----
+
+// Совпадение имён без учёта регистра и пробелов — единый критерий для
+// переименований, удалений и слияний.
+function sameName(a: string | null | undefined, b: string | null | undefined): boolean {
+  return (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase()
+}
+
 export async function addCrew(name: string) {
   await requireAdmin()
   const trimmed = name?.trim()
@@ -406,6 +433,7 @@ export async function addCrew(name: string) {
 export async function deleteCrew(id: number) {
   await requireAdmin()
   await db.delete(crews).where(eq(crews.id, id))
+  await db.delete(pieceCrewLinks).where(eq(pieceCrewLinks.crewId, id))
   revalidateContent()
 }
 
@@ -420,12 +448,74 @@ export async function addArtist(name: string) {
 export async function deleteArtist(id: number) {
   await requireAdmin()
   await db.delete(artists).where(eq(artists.id, id))
+  await db.delete(pieceArtists).where(eq(pieceArtists.artistId, id))
   revalidateContent()
+}
+
+// Переписать имя художника во всех работах (позиционно, с сохранением
+// выравнивания команд) и пересинхронизировать связи. Возвращает число работ.
+async function rewriteArtistOnPieces(from: string, to: string | null): Promise<number> {
+  const all = await db.select().from(pieces)
+  let touched = 0
+  for (const p of all) {
+    const pairs = artistCrewPairs(p.artist, p.crew)
+    if (!pairs.some((pr) => sameName(pr.artist, from))) continue
+    const kept = to === null ? pairs.filter((pr) => !sameName(pr.artist, from)) : pairs
+    const joined = joinPairs(
+      kept.map((pr) => (to !== null && sameName(pr.artist, from) ? to : pr.artist)),
+      kept.map((pr) => pr.crew),
+    )
+    const artistValue = joined.artist || (to === null ? "?" : joined.artist)
+    await db.update(pieces).set({ artist: artistValue, crew: joined.crew || null }).where(eq(pieces.id, p.id))
+    await resyncPieceEntities({ id: p.id, artist: artistValue, crew: joined.crew || null, crew2: p.crew2 })
+    touched++
+  }
+  return touched
+}
+
+// Переписать имя команды во всех работах: внутри ячеек ("SAR/WPC") и в
+// устаревшем crew2. Возвращает число работ.
+async function rewriteCrewOnPieces(from: string, to: string | null): Promise<number> {
+  const all = await db.select().from(pieces)
+  let touched = 0
+  for (const p of all) {
+    const pairs = artistCrewPairs(p.artist, p.crew)
+    const crew2Cells = crewsInCell(p.crew2)
+    const hasInPairs = pairs.some((pr) => crewsInCell(pr.crew).some((c) => sameName(c, from)))
+    const hasInCrew2 = crew2Cells.some((c) => sameName(c, from))
+    if (!hasInPairs && !hasInCrew2) continue
+
+    const mapCell = (cell: string): string => {
+      const out: string[] = []
+      for (const c of crewsInCell(cell)) {
+        const next = sameName(c, from) ? to : c
+        if (next && !out.some((x) => sameName(x, next))) out.push(next)
+      }
+      return out.join(", ")
+    }
+    const joined = joinPairs(
+      pairs.map((pr) => pr.artist),
+      pairs.map((pr) => mapCell(pr.crew)),
+    )
+    const crew2Out =
+      crew2Cells
+        .map((c) => (sameName(c, from) ? to : c))
+        .filter((c): c is string => Boolean(c))
+        .filter((c, i, arr) => arr.findIndex((x) => sameName(x, c)) === i)
+        .join("/") || null
+    await db
+      .update(pieces)
+      .set({ artist: joined.artist || p.artist, crew: joined.crew || null, crew2: crew2Out })
+      .where(eq(pieces.id, p.id))
+    await resyncPieceEntities({ id: p.id, artist: joined.artist || p.artist, crew: joined.crew || null, crew2: crew2Out })
+    touched++
+  }
+  return touched
 }
 
 // Rename an artist everywhere it appears: the curated directory entry AND the
 // aligned artist token on every published piece (crew alignment preserved).
-// Works whether the artist exists only in the directory, only on pieces, or both.
+// Case-insensitive; если новое имя уже есть в реестре — это фактически слияние.
 export async function renameArtist(oldName: string, newName: string) {
   await requireAdmin()
   const from = oldName?.trim()
@@ -435,22 +525,90 @@ export async function renameArtist(oldName: string, newName: string) {
   if (from === to) return
 
   // Directory: drop the old name, add the new one (skip if it already exists).
-  await db.delete(artists).where(eq(artists.name, from))
+  await db.delete(artists).where(sql`LOWER(${artists.name}) = ${from.toLowerCase()}`)
   await db.insert(artists).values({ name: to }).onConflictDoNothing()
 
-  // Pieces: replace the matching artist token, keeping crew alignment intact.
-  const all = await db.select().from(pieces)
-  for (const p of all) {
-    const pairs = artistCrewPairs(p.artist, p.crew)
-    if (!pairs.some((pr) => pr.artist === from)) continue
-    const joined = joinPairs(
-      pairs.map((pr) => (pr.artist === from ? to : pr.artist)),
-      pairs.map((pr) => pr.crew),
-    )
-    await db.update(pieces).set({ artist: joined.artist, crew: joined.crew }).where(eq(pieces.id, p.id))
-  }
-
+  await rewriteArtistOnPieces(from, to)
   revalidateContent()
+}
+
+// Переименовать команду везде: в реестре и во всех работах (включая ячейки
+// "SAR/WPC" и устаревшее crew2). Case-insensitive; в существующее имя — слияние.
+export async function renameCrew(oldName: string, newName: string) {
+  await requireAdmin()
+  const from = oldName?.trim()
+  const to = newName?.trim()
+  if (!from) throw new Error("Не указана команда")
+  if (!to) throw new Error("Введите новое название")
+  if (from === to) return
+
+  await db.delete(crews).where(sql`LOWER(${crews.name}) = ${from.toLowerCase()}`)
+  await db.insert(crews).values({ name: to }).onConflictDoNothing()
+
+  await rewriteCrewOnPieces(from, to)
+  revalidateContent()
+}
+
+// Слить несколько имён художников в одно каноничное: во всех работах
+// source-имена заменяются на target, связи объединяются, source-записи
+// реестра удаляются. Возвращает число обновлённых работ.
+export async function mergeArtists(sourceIds: number[], targetId: number) {
+  await requireAdmin()
+  const ids = [...new Set(sourceIds)].filter((id) => id !== targetId)
+  if (ids.length === 0) throw new Error("Выберите имена для слияния")
+  const [target] = await db.select().from(artists).where(eq(artists.id, targetId))
+  if (!target) throw new Error("Целевое имя не найдено")
+  const sources = await db.select().from(artists).where(inArray(artists.id, ids))
+  if (sources.length === 0) throw new Error("Имена для слияния не найдены")
+
+  let touched = 0
+  for (const source of sources) {
+    touched += await rewriteArtistOnPieces(source.name, target.name)
+    await db.delete(artists).where(eq(artists.id, source.id))
+    await db.delete(pieceArtists).where(eq(pieceArtists.artistId, source.id))
+  }
+  revalidateContent()
+  return { merged: sources.length, touched }
+}
+
+// Слить несколько названий команд в одно каноничное (аналогично mergeArtists).
+export async function mergeCrews(sourceIds: number[], targetId: number) {
+  await requireAdmin()
+  const ids = [...new Set(sourceIds)].filter((id) => id !== targetId)
+  if (ids.length === 0) throw new Error("Выберите названия для слияния")
+  const [target] = await db.select().from(crews).where(eq(crews.id, targetId))
+  if (!target) throw new Error("Целевое название не найдено")
+  const sources = await db.select().from(crews).where(inArray(crews.id, ids))
+  if (sources.length === 0) throw new Error("Названия для слияния не найдены")
+
+  let touched = 0
+  for (const source of sources) {
+    touched += await rewriteCrewOnPieces(source.name, target.name)
+    await db.delete(crews).where(eq(crews.id, source.id))
+    await db.delete(pieceCrewLinks).where(eq(pieceCrewLinks.crewId, source.id))
+  }
+  revalidateContent()
+  return { merged: sources.length, touched }
+}
+
+// Сколько работ затронет слияние выбранных имён (для подтверждения в UI).
+export async function countPiecesForNames(kind: "artist" | "crew", names: string[]) {
+  await requireAdmin()
+  const all = await db.select({ id: pieces.id, artist: pieces.artist, crew: pieces.crew, crew2: pieces.crew2 }).from(pieces)
+  const keys = names.map((n) => n.trim().toLowerCase()).filter(Boolean)
+  let count = 0
+  for (const p of all) {
+    if (kind === "artist") {
+      const pairs = artistCrewPairs(p.artist, p.crew)
+      if (pairs.some((pr) => keys.includes(pr.artist.trim().toLowerCase()))) count++
+    } else {
+      const pairs = artistCrewPairs(p.artist, p.crew)
+      const inPairs = pairs.some((pr) => crewsInCell(pr.crew).some((c) => keys.includes(c.toLowerCase())))
+      const inCrew2 = crewsInCell(p.crew2).some((c) => keys.includes(c.toLowerCase()))
+      if (inPairs || inCrew2) count++
+    }
+  }
+  return count
 }
 
 // Delete an artist "block" by name: remove the curated directory entry and
@@ -461,23 +619,8 @@ export async function deleteArtistByName(name: string) {
   const target = name?.trim()
   if (!target) throw new Error("Не указан художник")
 
-  await db.delete(artists).where(eq(artists.name, target))
-
-  const all = await db.select().from(pieces)
-  for (const p of all) {
-    const pairs = artistCrewPairs(p.artist, p.crew)
-    if (!pairs.some((pr) => pr.artist === target)) continue
-    const kept = pairs.filter((pr) => pr.artist !== target)
-    const joined = joinPairs(
-      kept.map((pr) => pr.artist),
-      kept.map((pr) => pr.crew),
-    )
-    await db
-      .update(pieces)
-      .set({ artist: joined.artist || "?", crew: joined.crew })
-      .where(eq(pieces.id, p.id))
-  }
-
+  await db.delete(artists).where(sql`LOWER(${artists.name}) = ${target.toLowerCase()}`)
+  await rewriteArtistOnPieces(target, null)
   revalidateContent()
 }
 

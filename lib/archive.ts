@@ -2,6 +2,7 @@ import { db } from "@/lib/db"
 import { archivedItems, pieces, videos, submissions, pieceDrafts } from "@/lib/db/schema"
 import { eq, lt } from "drizzle-orm"
 import { del } from "@vercel/blob"
+import { resyncPieceEntities } from "@/lib/entities"
 
 // Items live in the archive for 14 days before being permanently purged.
 export const ARCHIVE_RETENTION_DAYS = 14
@@ -50,19 +51,25 @@ export async function restoreArchivedRow(id: number) {
   const data = JSON.parse(item.data) as Record<string, unknown>
 
   switch (item.kind as ArchiveKind) {
-    case "piece":
-      await db.insert(pieces).values({
-        title: (data.title as string) ?? (data.artist as string) ?? "untitled",
-        artist: (data.artist as string) ?? "unknown authors",
-        crew: (data.crew as string) ?? null,
-        year: (data.year as number) ?? null,
-        type: (data.type as string) ?? "train",
-        location: (data.location as string) ?? null,
-        imageUrl: (data.imageUrl as string) ?? "",
-        note: (data.note as string) ?? null,
-        meta: (data.meta as string) ?? null,
-      })
+    case "piece": {
+      const [restored] = await db
+        .insert(pieces)
+        .values({
+          title: (data.title as string) ?? (data.artist as string) ?? "untitled",
+          artist: (data.artist as string) ?? "unknown authors",
+          crew: (data.crew as string) ?? null,
+          year: (data.year as number) ?? null,
+          type: (data.type as string) ?? "train",
+          location: (data.location as string) ?? null,
+          imageUrl: (data.imageUrl as string) ?? "",
+          note: (data.note as string) ?? null,
+          meta: (data.meta as string) ?? null,
+        })
+        .returning()
+      // Восстановленная работа снова получает связи художник/команда.
+      await resyncPieceEntities(restored)
       break
+    }
     case "video":
       await db.insert(videos).values({
         title: (data.title as string) ?? "untitled",
