@@ -24,6 +24,8 @@ import { LOCATIONS, DEFAULT_TYPE, splitArtists, artistCrewPairs, joinPairs, piec
 import { TypeMultiSelect } from "@/components/type-select"
 import { markFeedbackRead, deleteFeedback } from "@/app/actions/feedback"
 import { AdminAddPieceButton, ArtistCrewFields } from "@/components/admin-inline"
+import { AdminDuplicates } from "@/components/admin-duplicates"
+import type { RegistryEntry } from "@/app/actions/admin"
 import { thumb } from "@/lib/img"
 
 const MONO = { fontFamily: "'Courier New', monospace" }
@@ -134,7 +136,7 @@ type Era = {
   sortOrder: number
 }
 
-type Tab = "pending" | "drafts" | "add" | "content" | "eras" | "feedback" | "archive"
+type Tab = "pending" | "drafts" | "add" | "content" | "eras" | "duplicates" | "feedback" | "archive"
 
 // The editing window can target either a pending submission or a published piece.
 type EditTarget = { mode: "submission"; data: Sub } | { mode: "piece"; data: Piece }
@@ -177,6 +179,8 @@ export function AdminDashboard({
   crewNames = [],
   artistNames = [],
   eras = [],
+  artistRegistry = [],
+  crewRegistry = [],
   archive = [],
 }: {
   admin: { name: string; email: string }
@@ -188,6 +192,8 @@ export function AdminDashboard({
   crewNames?: string[]
   artistNames?: string[]
   eras?: Era[]
+  artistRegistry?: RegistryEntry[]
+  crewRegistry?: RegistryEntry[]
   archive?: ArchiveItem[]
 }) {
   const router = useRouter()
@@ -252,6 +258,9 @@ export function AdminDashboard({
         </TabBtn>
         <TabBtn active={tab === "eras"} onClick={() => setTab("eras")}>
           ЭПОХИ ({eras.length})
+        </TabBtn>
+        <TabBtn active={tab === "duplicates"} onClick={() => setTab("duplicates")}>
+          ДУБЛИКАТЫ
         </TabBtn>
         <TabBtn active={tab === "feedback"} onClick={() => setTab("feedback")}>
           ОБРАЩЕНИЯ ({unreadFeedback})
@@ -483,6 +492,8 @@ export function AdminDashboard({
             <AddVideoForm onDone={() => run(async () => {})} />
           </div>
         )}
+
+        {tab === "duplicates" && <AdminDuplicates artistRegistry={artistRegistry} crewRegistry={crewRegistry} />}
 
         {tab === "eras" && (
           <div className="flex flex-col gap-6">

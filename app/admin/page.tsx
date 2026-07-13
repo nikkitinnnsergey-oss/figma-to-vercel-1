@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 import { getAdmin } from "@/lib/require-admin"
-import { listSubmissions, listDrafts, listArchive } from "@/app/actions/admin"
+import { listSubmissions, listDrafts, listArchive, getEntityRegistry } from "@/app/actions/admin"
 import { listFeedback } from "@/app/actions/feedback"
 import { getPieces, getVideos, getCrewNames, getArtistNames, getEras } from "@/app/actions/public"
 import { AdminDashboard } from "@/components/admin-dashboard"
@@ -11,17 +11,20 @@ export default async function AdminPage() {
   const admin = await getAdmin()
   if (!admin) redirect("/admin/sign-in")
 
-  const [subs, pieces, videos, feedback, drafts, crewNames, artistNames, eras, archive] = await Promise.all([
-    listSubmissions(),
-    getPieces(),
-    getVideos(),
-    listFeedback(),
-    listDrafts(),
-    getCrewNames(),
-    getArtistNames(),
-    getEras(),
-    listArchive(),
-  ])
+  const [subs, pieces, videos, feedback, drafts, crewNames, artistNames, eras, archive, artistRegistry, crewRegistry] =
+    await Promise.all([
+      listSubmissions(),
+      getPieces(),
+      getVideos(),
+      listFeedback(),
+      listDrafts(),
+      getCrewNames(),
+      getArtistNames(),
+      getEras(),
+      listArchive(),
+      getEntityRegistry("artist"),
+      getEntityRegistry("crew"),
+    ])
 
   return (
     <AdminDashboard
@@ -34,6 +37,8 @@ export default async function AdminPage() {
       crewNames={crewNames}
       artistNames={artistNames}
       eras={eras}
+      artistRegistry={artistRegistry}
+      crewRegistry={crewRegistry}
       archive={archive}
     />
   )

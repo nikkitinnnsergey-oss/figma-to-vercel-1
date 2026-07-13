@@ -422,6 +422,33 @@ function sameName(a: string | null | undefined, b: string | null | undefined): b
   return (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase()
 }
 
+export type RegistryEntry = { id: number; name: string; pieceCount: number }
+
+// Реестр художников или команд с количеством привязанных работ — данные для
+// инструмента «Дубликаты» в админке. Подсчёт идёт по связям, а не по строкам,
+// поэтому запрос остаётся быстрым при любом количестве работ.
+export async function getEntityRegistry(kind: "artist" | "crew"): Promise<RegistryEntry[]> {
+  await requireAdmin()
+  if (kind === "artist") {
+    const rows = await db
+      .select({
+        id: artists.id,
+        name: artists.name,
+        pieceCount: sql<number>`(SELECT COUNT(*)::int FROM ${pieceArtists} WHERE ${pieceArtists.artistId} = ${artists.id})`,
+      })
+      .from(artists)
+    return rows.sort((a, b) => a.name.localeCompare(b.name, "ru"))
+  }
+  const rows = await db
+    .select({
+      id: crews.id,
+      name: crews.name,
+      pieceCount: sql<number>`(SELECT COUNT(*)::int FROM ${pieceCrewLinks} WHERE ${pieceCrewLinks.crewId} = ${crews.id})`,
+    })
+    .from(crews)
+  return rows.sort((a, b) => a.name.localeCompare(b.name, "ru"))
+}
+
 export async function addCrew(name: string) {
   await requireAdmin()
   const trimmed = name?.trim()

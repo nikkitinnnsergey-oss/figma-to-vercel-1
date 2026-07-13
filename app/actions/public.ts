@@ -6,7 +6,7 @@ import { desc, eq, and, or, inArray, sql } from "drizzle-orm"
 import { del } from "@vercel/blob"
 import { randomUUID } from "crypto"
 import { ensureUploadSession, getUploadSession } from "@/lib/upload-session"
-import { PIECES, VIDEOS, splitArtists, type Piece, type Video } from "@/lib/pieces-data"
+import { PIECES, VIDEOS, type Piece, type Video } from "@/lib/pieces-data"
 
 // ---- Public reads (published content) ----
 export async function getPieces() {
@@ -39,30 +39,25 @@ export async function getGalleryItems(): Promise<Piece[]> {
   }))
 }
 
-// Only crews actually tagged on published pieces — no curated/hardcoded list.
+// Списки имён читаются из реестров (`crews` / `artists`) — единственного
+// источника каноничных написаний. Реестры заполняются автоматически при
+// каждой записи работы (канонизация) и бэкфиллом по историческим данным,
+// поэтому разбор строк всех работ больше не нужен: один индексный запрос
+// масштабируется на 1000+ работ.
 export async function getCrewNames(): Promise<string[]> {
-  const [fromPieces, fromPieces2] = await Promise.all([
-    db.selectDistinct({ name: pieces.crew }).from(pieces),
-    db.selectDistinct({ name: pieces.crew2 }).from(pieces),
-  ])
-  const set = new Set<string>()
-  // The crew field is comma-joined (aligned with artists) — split into individual names.
-  fromPieces.forEach((p) => splitArtists(p.name).forEach((name) => set.add(name)))
-  fromPieces2.forEach((p) => p.name && p.name !== "—" && set.add(p.name))
-  return Array.from(set).sort((a, b) => a.localeCompare(b, "ru"))
+  const rows = await db.select({ name: crews.name }).from(crews)
+  return rows
+    .map((r) => r.name)
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b, "ru"))
 }
 
-// Union of the curated artists table + artists on published pieces.
 export async function getArtistNames(): Promise<string[]> {
-  const [curated, fromPieces] = await Promise.all([
-    db.select({ name: artists.name }).from(artists),
-    db.selectDistinct({ name: pieces.artist }).from(pieces),
-  ])
-  const set = new Set<string>()
-  curated.forEach((a) => a.name && set.add(a.name))
-  // A piece may list several artists in one comma-separated field — count each.
-  fromPieces.forEach((p) => splitArtists(p.name).forEach((name) => set.add(name)))
-  return Array.from(set).sort((a, b) => a.localeCompare(b, "ru"))
+  const rows = await db.select({ name: artists.name }).from(artists)
+  return rows
+    .map((r) => r.name)
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b, "ru"))
 }
 
 export async function getVideoItems(): Promise<Video[]> {
