@@ -7,7 +7,7 @@ import { Train, Menu, X } from "lucide-react"
 import { AdminBadgeInline } from "@/components/admin-badge-inline"
 
 const NAV = [
-  { label: "Галерея", to: "/gallery" },
+  { label: "Эпохи", to: "/timeline" },
   { label: "Художники", to: "/artists" },
   { label: "Команды", to: "/crews" },
   { label: "Видео", to: "/videos" },

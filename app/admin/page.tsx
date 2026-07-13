@@ -2,7 +2,7 @@ import { redirect } from "next/navigation"
 import { getAdmin } from "@/lib/require-admin"
 import { listSubmissions, listDrafts, listArchive } from "@/app/actions/admin"
 import { listFeedback } from "@/app/actions/feedback"
-import { getPieces, getVideos, getCrewNames, getArtistNames } from "@/app/actions/public"
+import { getPieces, getVideos, getCrewNames, getArtistNames, getEras } from "@/app/actions/public"
 import { AdminDashboard } from "@/components/admin-dashboard"
 
 export const dynamic = "force-dynamic"
@@ -11,7 +11,7 @@ export default async function AdminPage() {
   const admin = await getAdmin()
   if (!admin) redirect("/admin/sign-in")
 
-  const [subs, pieces, videos, feedback, drafts, crewNames, artistNames, archive] = await Promise.all([
+  const [subs, pieces, videos, feedback, drafts, crewNames, artistNames, eras, archive] = await Promise.all([
     listSubmissions(),
     getPieces(),
     getVideos(),
@@ -19,6 +19,7 @@ export default async function AdminPage() {
     listDrafts(),
     getCrewNames(),
     getArtistNames(),
+    getEras(),
     listArchive(),
   ])
 
@@ -32,6 +33,7 @@ export default async function AdminPage() {
       drafts={drafts}
       crewNames={crewNames}
       artistNames={artistNames}
+      eras={eras}
       archive={archive}
     />
   )

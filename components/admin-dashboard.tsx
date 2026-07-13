@@ -14,6 +14,7 @@ import {
   deletePiece,
   deleteVideo,
   updatePiece,
+  updateEra,
   publishDraft,
   deleteDraft,
   restoreArchived,
@@ -123,7 +124,17 @@ type ArchiveItem = {
   daysLeft: number
 }
 
-type Tab = "pending" | "drafts" | "add" | "content" | "feedback" | "archive"
+type Era = {
+  id: number
+  slug: string
+  label: string
+  startYear: number
+  endYear: number | null
+  editorialText: string
+  sortOrder: number
+}
+
+type Tab = "pending" | "drafts" | "add" | "content" | "eras" | "feedback" | "archive"
 
 // The editing window can target either a pending submission or a published piece.
 type EditTarget = { mode: "submission"; data: Sub } | { mode: "piece"; data: Piece }
@@ -165,6 +176,7 @@ export function AdminDashboard({
   drafts = [],
   crewNames = [],
   artistNames = [],
+  eras = [],
   archive = [],
 }: {
   admin: { name: string; email: string }
@@ -175,6 +187,7 @@ export function AdminDashboard({
   drafts?: Draft[]
   crewNames?: string[]
   artistNames?: string[]
+  eras?: Era[]
   archive?: ArchiveItem[]
 }) {
   const router = useRouter()
@@ -236,6 +249,9 @@ export function AdminDashboard({
         </TabBtn>
         <TabBtn active={tab === "content"} onClick={() => setTab("content")}>
           КОНТЕНТ ({pieces.length + videos.length})
+        </TabBtn>
+        <TabBtn active={tab === "eras"} onClick={() => setTab("eras")}>
+          ЭПОХИ ({eras.length})
         </TabBtn>
         <TabBtn active={tab === "feedback"} onClick={() => setTab("feedback")}>
           ОБРАЩЕНИЯ ({unreadFeedback})
@@ -468,6 +484,26 @@ export function AdminDashboard({
           </div>
         )}
 
+        {tab === "eras" && (
+          <div className="flex flex-col gap-6">
+            <div>
+              <h2 className="text-xl" style={IMPACT}>ТАЙМЛАЙН / ЭПОХИ</h2>
+              <p className="mt-2 text-white/45" style={{ ...MONO, fontSize: 12 }}>
+                Тексты появляются на главной странице и в разделе «Эпохи». Диапазоны лет зафиксированы.
+              </p>
+            </div>
+            {eras.map((era) => (
+              <EraEditor
+                key={era.id}
+                era={era}
+                count={pieces.filter((piece) => piece.year !== null && piece.year >= era.startYear && (era.endYear === null || piece.year <= era.endYear)).length}
+                onSave={(text) => run(() => updateEra(era.id, text))}
+                disabled={isPending}
+              />
+            ))}
+          </div>
+        )}
+
         {tab === "content" && (
           <div className="space-y-10">
             <div className="space-y-10">
@@ -678,6 +714,54 @@ export function AdminDashboard({
 // ---------------------------------------------------------------------------
 // Thumbnail card — shared between PieceGroup and DuplicatesAlert
 // ---------------------------------------------------------------------------
+function EraEditor({
+  era,
+  count,
+  onSave,
+  disabled,
+}: {
+  era: Era
+  count: number
+  onSave: (text: string) => void
+  disabled: boolean
+}) {
+  const [text, setText] = useState(era.editorialText)
+  const changed = text.trim() !== era.editorialText
+
+  return (
+    <section className="grid gap-4 border border-white/15 p-4 md:grid-cols-[220px_1fr]">
+      <div>
+        <p className="text-3xl text-lime-400" style={IMPACT}>{era.label}</p>
+        <p className="mt-2 text-white/35" style={{ ...MONO, fontSize: 11 }}>{count} РАБОТ</p>
+        <a href={`/timeline#${era.slug}`} className="mt-4 inline-block text-white/50 underline hover:text-lime-400" style={{ ...MONO, fontSize: 10 }}>
+          ОТКРЫТЬ НА САЙТЕ
+        </a>
+      </div>
+      <div className="flex flex-col gap-3">
+        <label className="text-white/45" style={{ ...MONO, fontSize: 10 }}>РЕДАКТОРСКИЙ ТЕКСТ</label>
+        <textarea
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          rows={6}
+          className="w-full resize-y border border-white/15 bg-white/[0.03] p-3 text-sm leading-relaxed text-white outline-none focus:border-lime-400"
+        />
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-white/30" style={{ ...MONO, fontSize: 10 }}>{changed ? "ЕСТЬ НЕСОХРАНЁННЫЕ ИЗМЕНЕНИЯ" : "СОХРАНЕНО"}</span>
+          <button
+            type="button"
+            disabled={disabled || !changed || !text.trim()}
+            onClick={() => onSave(text.trim())}
+            className="bg-lime-400 px-5 py-2 text-black hover:bg-lime-300 disabled:cursor-not-allowed disabled:opacity-40"
+            style={{ ...MONO, fontSize: 11 }}
+          >
+            СОХРАНИТЬ
+          </button>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 function PieceThumb({
   piece,
   onOpen,

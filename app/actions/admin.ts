@@ -1,7 +1,7 @@
 "use server"
 
 import { db } from "@/lib/db"
-import { pieces, videos, submissions, crews, artists, pieceDrafts, archivedItems } from "@/lib/db/schema"
+import { pieces, videos, submissions, crews, artists, pieceDrafts, archivedItems, eras } from "@/lib/db/schema"
 import { requireAdmin } from "@/lib/require-admin"
 import { desc, eq, and, inArray } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
@@ -212,6 +212,16 @@ export async function addPiece(formData: FormData) {
     note: (formData.get("note") as string)?.trim() || null,
   })
   revalidateContent()
+}
+
+export async function updateEra(id: number, editorialText: string) {
+  await requireAdmin()
+  const text = editorialText.trim()
+  if (!text) throw new Error("Редакторский текст не может быть пустым")
+  await db.update(eras).set({ editorialText: text, updatedAt: new Date() }).where(eq(eras.id, id))
+  revalidatePath("/")
+  revalidatePath("/timeline")
+  revalidatePath("/admin")
 }
 
 export async function saveSlideshowSelection(selectedIds: number[]) {

@@ -105,7 +105,7 @@ export function Artists({
                   </div>
                 )}
                 <Link
-                  href={`/gallery?artist=${encodeURIComponent(name)}`}
+                  href={`/timeline?artist=${encodeURIComponent(name)}`}
                   className="block p-6 transition hover:bg-zinc-900"
                 >
                   <div className="flex items-baseline justify-between">
@@ -279,7 +279,7 @@ export function Crews({
                   />
                 </div>
               )}
-              <Link href={`/gallery?crew=${encodeURIComponent(name)}`} className="block p-8">
+              <Link href={`/timeline?crew=${encodeURIComponent(name)}`} className="block p-8">
                 <div
                   className="pointer-events-none absolute -right-6 -top-6 text-lime-400/10 transition group-hover:text-lime-400/20"
                   style={{ ...IMPACT, fontSize: 200, lineHeight: 0.8 }}

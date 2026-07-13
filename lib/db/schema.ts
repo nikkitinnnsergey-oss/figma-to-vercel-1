@@ -68,6 +68,17 @@ export const pieces = pgTable("pieces", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 })
 
+export const eras = pgTable("eras", {
+  id: serial("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  label: text("label").notNull(),
+  startYear: integer("start_year").notNull(),
+  endYear: integer("end_year"),
+  editorialText: text("editorial_text").notNull(),
+  sortOrder: integer("sort_order").notNull(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+})
+
 // Admin upload drafts: photos uploaded to Blob but not yet published to `pieces`.
 // They persist across sessions so an interrupted upload can be resumed later.
 export const pieceDrafts = pgTable("piece_drafts", {

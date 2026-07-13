@@ -1,7 +1,7 @@
 "use server"
 
 import { db } from "@/lib/db"
-import { pieces, videos, submissions, crews, artists } from "@/lib/db/schema"
+import { pieces, videos, submissions, crews, artists, eras } from "@/lib/db/schema"
 import { desc, eq, and, or, inArray, sql } from "drizzle-orm"
 import { del } from "@vercel/blob"
 import { randomUUID } from "crypto"
@@ -11,6 +11,10 @@ import { PIECES, VIDEOS, splitArtists, type Piece, type Video } from "@/lib/piec
 // ---- Public reads (published content) ----
 export async function getPieces() {
   return db.select().from(pieces).orderBy(desc(pieces.createdAt))
+}
+
+export async function getEras() {
+  return db.select().from(eras).orderBy(eras.sortOrder)
 }
 
 export async function getVideos() {
